@@ -19,6 +19,7 @@ export function toClaim(row) {
     priority: row.priority,
     status: row.status,
     aiSummary: row.ai_summary ?? undefined,
+    aiSummarySource: row.ai_summary_source ?? undefined, // 'AI' or 'FALLBACK'
     assignedOfficerId: row.assigned_officer_id ? String(row.assigned_officer_id) : undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

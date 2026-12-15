@@ -107,6 +107,17 @@ curl -X POST localhost:8000/claims/3/photos -H "X-Username: sam" -F photos=@crac
 ### Officer: to do (officer teammate)
 Create `src/routes/officer.js` and register it in `src/app.js`. Use `requireUser(db, 'OFFICER')` from `src/auth.js`, `canTransition()` from `src/status.js`, and `withTransaction()` from `src/db.js` so every status change and its `status_history` row are saved together.
 
+## AI summary (bonus)
+When a customer submits a claim, Claude writes a 1-2 sentence summary for the officer, saved in `aiSummary`. The code is in `src/ai-summary.js`.
+
+- **Background:** the customer gets the `201` straight away, and the summary appears on the claim a few seconds later.
+- **Model:** `claude-opus-5-5` at `effort: low`. Server-side refusal fallback is on, so a declined request is retried on a suitable model.
+- **Never breaks the app:** with no API key, an error, a timeout or a refusal, it uses a rule-based summary built from the structured answers. `aiSummarySource` says which one was used (`AI` or `FALLBACK`), and the reason is logged.
+- **Safe:** the customer's text is sent inside `<claim>` tags, and Claude is told never to follow instructions in it.
+- **The AI only summarises:** priority comes from the 3-question rule in the database, and approval is always made by an officer.
+
+Turn it on by setting `ANTHROPIC_API_KEY` in `backend/.env`, then restart the API. The tests use a fake Claude client, so they never call the real API.
+
 ## Errors
 Every error is JSON: `{ "error": "message" }`.
 

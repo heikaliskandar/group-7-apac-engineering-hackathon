@@ -20,6 +20,7 @@ export function buildApp({
   logger = false,
   frontendOrigin = 'http://localhost:3000',
   uploadsDir = DEFAULT_UPLOADS_DIR,
+  summarize = null, // AI summary function (see ai-summary.js); tests leave it off
 }) {
   const app = Fastify({ logger });
   mkdirSync(uploadsDir, { recursive: true });
@@ -41,7 +42,7 @@ export function buildApp({
 
   app.get('/health', async () => ({ ok: true }));
   app.register(claimDetailRoutes, { db });
-  app.register(customerRoutes, { db });
+  app.register(customerRoutes, { db, summarize });
   app.register(customerPhotoRoutes, { db, uploadsDir });
   app.register(customerTrackingRoutes, { db });
 

@@ -3,6 +3,7 @@
 import { requireUser } from '../auth.js';
 import { withTransaction } from '../db.js';
 import { HttpError } from '../errors.js';
+import { summarizeClaim } from '../ai-summary.js';
 import { toClaim, toProfile } from '../mappers.js';
 import { STATUS, canTransition } from '../status.js';
 import { loadClaimDetail } from './claim-detail.js';
@@ -48,7 +49,7 @@ const replySchema = {
   },
 };
 
-export default async function customerRoutes(app, { db }) {
+export default async function customerRoutes(app, { db, summarize }) {
   const customerOnly = requireUser(db, 'CUSTOMER');
 
   // The signed-in customer's personal details, used to pre-fill the claim form.
@@ -103,6 +104,10 @@ export default async function customerRoutes(app, { db }) {
       );
       return rows[0].id;
     });
+
+    // Write the AI summary in the background: the customer doesn't wait for Claude,
+    // and if it fails the claim is still saved (see ai-summary.js).
+    if (summarize) summarizeClaim(db, summarize, claimId, request.log);
 
     return reply.code(201).send(await loadClaimDetail(db, claimId));
   });

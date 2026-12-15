@@ -126,3 +126,23 @@ test("a customer cannot track someone else's claim (404), and officers can't use
   const officer = await app.inject({ method: 'GET', url: '/claims/1/tracking', headers: { 'x-username': 'officer1' } });
   assert.equal(officer.statusCode, 403);
 });
+
+test('a new claim gets its summary written in the background', { skip: !db }, async () => {
+  const { buildApp: build } = await import('../src/app.js');
+  const appWithAi = build({ db, summarize: async () => ({ summary: 'Test summary', source: 'AI' }) });
+  const res = await appWithAi.inject({
+    method: 'POST', url: '/claims', headers: asSam,
+    payload: claim({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' }),
+  });
+  assert.equal(res.statusCode, 201);
+  const id = res.json().id;
+  created.push(id);
+
+  let saved;
+  for (let i = 0; i < 20 && !saved?.ai_summary; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    saved = (await db.query('SELECT ai_summary, ai_summary_source FROM claims WHERE id = $1', [id])).rows[0];
+  }
+  assert.equal(saved.ai_summary, 'Test summary');
+  assert.equal(saved.ai_summary_source, 'AI');
+});
