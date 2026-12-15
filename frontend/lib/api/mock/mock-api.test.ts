@@ -217,7 +217,12 @@ describe("mock API (mirrors backend/README.md)", () => {
     expect(await mockApi.markNotificationsRead(feed.items[0]!.at)).toEqual({ unreadCount: 0 });
     expect((await mockApi.getNotifications()).items.every((item) => item.read)).toBe(true);
 
+    // Officers get their own feed: customer actions, here Sam's new claim 1 (unassigned).
     signInAs("officer1");
-    expect(status(await mockApi.getNotifications().catch((e: unknown) => e))).toBe(403);
+    const officerFeed = await mockApi.getNotifications();
+    expect(officerFeed.unreadCount).toBe(1);
+    expect(officerFeed.items[0]).toMatchObject({ claimId: "1", title: "New claim" });
+    // An officer can't mark a customer's notification read.
+    expect(status(await mockApi.markNotificationRead(first.id).catch((e: unknown) => e))).toBe(404);
   });
 });

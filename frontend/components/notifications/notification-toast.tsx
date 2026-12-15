@@ -15,8 +15,11 @@ export function NotificationToasts({
   toasts,
   onDismiss,
   onOpen,
+  claimHref = ROUTES.claim,
 }: {
   toasts: AppNotification[];
+  /** Where a toast links to; officers open claims in their own workspace. */
+  claimHref?: (claimId: string) => string;
   onDismiss: (id: string) => void;
   /** Called when the person follows a toast to its claim, e.g. to mark it read. */
   onOpen?: (id: string) => void;
@@ -28,7 +31,13 @@ export function NotificationToasts({
       className="fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
       {toasts.map((toast) => (
-        <Toast key={toast.id} toast={toast} onDismiss={onDismiss} onOpen={onOpen} />
+        <Toast
+          key={toast.id}
+          toast={toast}
+          href={claimHref(toast.claimId)}
+          onDismiss={onDismiss}
+          onOpen={onOpen}
+        />
       ))}
     </div>
   );
@@ -36,10 +45,12 @@ export function NotificationToasts({
 
 function Toast({
   toast,
+  href,
   onDismiss,
   onOpen,
 }: {
   toast: AppNotification;
+  href: string;
   onDismiss: (id: string) => void;
   onOpen?: (id: string) => void;
 }) {
@@ -58,7 +69,7 @@ function Toast({
     >
       <div className="min-w-0 flex-1">
         <Link
-          href={ROUTES.claim(toast.claimId)}
+          href={href}
           onClick={() => {
             onOpen?.(toast.id);
             onDismiss(toast.id);

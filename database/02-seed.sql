@@ -13,6 +13,8 @@ UPDATE users SET password_hash = crypt('password', gen_salt('bf', 8));
 
 -- Sam last checked his notifications 10 days ago, so the 2 officer updates on claim 3 are unread.
 UPDATE users SET notifications_read_at = now() - interval '10 days' WHERE username = 'sam';
+-- Officers last checked a day ago, so Sam's new claim 1 (30 minutes old) is 1 unread for each.
+UPDATE users SET notifications_read_at = now() - interval '1 day' WHERE role = 'OFFICER';
 
 -- One claim in every status. Claim 2 is "stuck": HIGH priority, submitted 4 days ago, nobody has taken it on.
 -- priority is not inserted: the database works it out from the 3 answers.

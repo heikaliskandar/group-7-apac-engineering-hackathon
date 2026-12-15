@@ -7,16 +7,17 @@ import { api } from "@/lib/api";
 import { showBrowserPopup } from "@/lib/notifications/browser-popup";
 import type { AppNotification, NotificationFeed } from "@/lib/notifications/types";
 
-/** How often to check for officer updates. Real-time push is out of scope (backend/README.md). */
+/** How often to check for updates. Real-time push is out of scope (backend/README.md). */
 export const NOTIFICATIONS_POLL_MS = 30_000;
 
 export const notificationKeys = { all: ["notifications"] as const };
 
 /**
- * The signed-in customer's notifications (GET /me/notifications), checked every 30 seconds.
- * Anything new since the last check also appears as a toast and a browser pop-up, and the
- * claim data is refreshed so the open page shows the officer's change. The first load
- * never pops anything up: those updates are already in the bell.
+ * The signed-in person's notifications (GET /me/notifications), checked every 30 seconds:
+ * officer actions for customers; customer actions (new claim, reply, withdrawal) for
+ * officers. Anything new since the last check also appears as a toast and a browser pop-up,
+ * and the claim data is refreshed so the open page shows the change. The first load never
+ * pops anything up: those updates are already in the bell.
  */
 export function useNotifications({ enabled = true }: { enabled?: boolean } = {}) {
   const queryClient = useQueryClient();

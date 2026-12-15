@@ -80,12 +80,12 @@ Authorization: Bearer <token>
 - **`timeline`** lists every event, newest first: status changes, the customer's replies (`REPLY`) and photo uploads (`PHOTOS`).
 - The wording lives in `src/tracking.js`. Change the text there.
 
-### Notifications (customer)
+### Notifications (customers and officers)
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/me/notifications?limit=20` | What officers did on my claims, newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
+| GET | `/me/notifications?limit=20` | Customers: what officers did on my claims. Officers: what customers did on claims assigned to me or not taken yet. Newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
 | POST | `/me/notifications/read` | Optional `{ upTo }`. Marks everything up to that time as read (send the newest item's `at`). Without a body, marks everything up to now. Returns the new `unreadCount` |
-| POST | `/me/notifications/:id/read` | Marks one notification as read (when the customer opens it). Returns the new `unreadCount`. 404 if it isn't an officer action on one of my claims |
+| POST | `/me/notifications/:id/read` | Marks one notification as read (when the customer opens it). Returns the new `unreadCount`. 404 if it isn't one of my notifications |
 
 ```json
 {
@@ -100,11 +100,13 @@ Authorization: Bearer <token>
   ]
 }
 ```
-- Notifications are built from `status_history`, so there's no separate table to keep in sync. Only **officer** actions count: the customer is never notified about their own submissions or replies.
-- `actionRequired` is true only while that info request is still open.
+- Notifications are built from `status_history`, so there's no separate table to keep in sync. Nobody is notified about their own actions.
+- **Customers** get officer actions on their claims: officer assigned, more information requested, approved, not approved.
+- **Officers** get customer actions: `New claim` (`New high-priority claim` for HIGH), `Customer replied` (the message is the customer's answer) and `Claim withdrawn` (with the reason). They go to the claim's assigned officer, or to **every** officer while nobody has taken it. For officers, `status` is the claim's current status.
+- `actionRequired` (customers): true while that info request is still open. (Officers): a new claim nobody has taken yet, or a reply still waiting for the officer's next step.
 - The read mark only moves forward and never goes past now. A notification that arrives while the bell is open stays unread.
 - **Frontend:** poll `GET /me/notifications` about every 30 seconds. Real-time push is out of scope.
-- Seed data: Sam has **2 unread** (officer actions on claim 3).
+- Seed data: Sam has **2 unread** (officer actions on claim 3); each officer has **1 unread** (Sam's new claim 1).
 
 **Photo rules:**
 - Up to **5 photos** per upload, each at most **5 MB**. A bigger file returns **413**.

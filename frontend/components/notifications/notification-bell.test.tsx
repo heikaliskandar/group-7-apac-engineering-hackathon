@@ -73,3 +73,35 @@ describe("NotificationBell (mock API, Sam's seed claims)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Officer assigned");
   });
 });
+
+describe("NotificationBell for officers (mock API)", () => {
+  beforeEach(() => {
+    resetDb();
+    signInAs("officer1");
+  });
+
+  it("lists Sam's new claim and links to the officer's claim page", async () => {
+    renderBell();
+    await userEvent.click(await screen.findByRole("button", { name: /Notifications, 1 unread/ }));
+    const link = within(screen.getByRole("list")).getAllByRole("link", { name: /New claim/ })[0]!;
+    expect(link).toHaveAttribute("href", "/officer/claims/1");
+  });
+
+  it("pops up a toast when the customer answers the officer's question", async () => {
+    const client = renderBell();
+    await screen.findByRole("button", { name: /unread/ });
+
+    // Sam (in another tab) answers Officer Lee's question on claim 3.
+    signInAs("sam");
+    await mockApi.replyToClaim("3", "Here is the close-up photo.");
+    signInAs("officer1");
+
+    await act(() => client.refetchQueries({ queryKey: ["notifications"] }));
+    const toast = await screen.findByRole("status");
+    expect(toast).toHaveTextContent("Customer replied");
+    expect(within(toast).getByRole("link", { name: "Customer replied" })).toHaveAttribute(
+      "href",
+      "/officer/claims/3",
+    );
+  });
+});

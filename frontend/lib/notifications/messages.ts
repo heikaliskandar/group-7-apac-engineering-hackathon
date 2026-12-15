@@ -59,3 +59,75 @@ export function notificationsFor(
     )
     .sort((a, b) => b.at.localeCompare(a.at));
 }
+
+/**
+ * What an officer reads about a customer's action. Same wording as the backend
+ * (officerUpdate in backend/src/routes/notifications.js).
+ */
+export function customerUpdate(
+  entry: HistoryEntry,
+  claim: Pick<ClaimDetail, "status" | "contactName" | "location" | "priority" | "replies">,
+): Pick<AppNotification, "title" | "message" | "actionRequired"> {
+  const name = claim.contactName ?? "The customer";
+  switch (entry.toStatus) {
+    case "SUBMITTED":
+      return {
+        title: claim.priority === "HIGH" ? "New high-priority claim" : "New claim",
+        message: `${name} reported this at ${claim.location}.`,
+        // Still waiting for an officer to pick it up
+        actionRequired: claim.status === "SUBMITTED",
+      };
+    case "IN_REVIEW": {
+      // The answer that came with this "replied" change: the latest reply up to then.
+      const reply = claim.replies
+        .filter((item) => item.createdAt <= entry.createdAt)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      return {
+        title: "Customer replied",
+        message: reply?.message ?? `${name} sent the information you asked for.`,
+        actionRequired: claim.status === "IN_REVIEW",
+      };
+    }
+    case "WITHDRAWN":
+      return {
+        title: "Claim withdrawn",
+        message: entry.reason
+          ? `${name} withdrew this claim: ${entry.reason}`
+          : `${name} withdrew this claim.`,
+        actionRequired: false,
+      };
+    default:
+      return { title: entry.toStatus, message: entry.reason ?? "", actionRequired: false };
+  }
+}
+
+const OFFICER_EVENTS = new Set(["SUBMITTED", "IN_REVIEW", "WITHDRAWN"]);
+
+/**
+ * An officer's notifications: customer actions (new claim, reply, withdrawal) on claims
+ * assigned to them, or not taken by anyone yet. Newest first. Used by the mock API.
+ */
+export function officerNotificationsFor(
+  officerId: string,
+  claims: ClaimDetail[],
+  readAt: string | null,
+  readIds: readonly string[] = [],
+): AppNotification[] {
+  return claims
+    .filter((claim) => !claim.assignedOfficerId || claim.assignedOfficerId === officerId)
+    .flatMap((claim) =>
+      claim.history
+        .filter((entry) => entry.actor.role === "CUSTOMER" && OFFICER_EVENTS.has(entry.toStatus))
+        .map((entry) => ({
+          id: entry.id,
+          claimId: claim.id,
+          claimTitle: claim.incidentType,
+          // For officers: the claim's current status.
+          status: claim.status,
+          ...customerUpdate(entry, claim),
+          at: entry.createdAt,
+          read: readIds.includes(entry.id) || (readAt !== null && entry.createdAt <= readAt),
+        })),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
