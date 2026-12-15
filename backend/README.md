@@ -46,7 +46,7 @@ Authorization: Bearer <token>
 | GET | `/me/claims` | Their own claims, newest first |
 | POST | `/claims` | Submit a claim. Returns 201 with the claim, including its `priority` |
 | PATCH | `/claims/:id` | **Edit** the claim: send only the fields to change (same rules as submit). **Only while `SUBMITTED`**, otherwise 409. The priority is recalculated, the AI summary is rewritten, and the edit appears in the tracker |
-| DELETE | `/claims/:id` | **Withdraw** the claim, with an optional `{ reason }`. **Only while `SUBMITTED`**, otherwise 409. The claim is **kept** with status `WITHDRAWN` and its full history (audit trail), so this returns 200 with the claim, not 204 |
+| DELETE | `/claims/:id` | **Withdraw** the claim, with an optional `{ reason }`. Allowed **any time before the decision** (`SUBMITTED`, `IN_REVIEW`, `INFO_REQUESTED`). An `APPROVED`, `REJECTED` or already `WITHDRAWN` claim returns 409. The claim is **kept** with status `WITHDRAWN` and its full history (audit trail), so this returns 200 with the claim, not 204 |
 | POST | `/claims/:id/replies` | `{ message }`. Answers an info request: `INFO_REQUESTED → IN_REVIEW`. Returns 409 if the claim isn't waiting for info |
 | POST | `/claims/:id/photos` | Upload photos as `multipart/form-data`, field name `photos`. Returns 201 with the claim and its `photoUrls[]` |
 | GET | `/uploads/<file>` | Download an uploaded photo (the URLs in `photoUrls`) |
@@ -150,7 +150,9 @@ Create `src/routes/officer.js` and register it in `src/app.js`. Use these helper
 - `canTransition()` from `src/status.js`
 - `withTransaction()` from `src/db.js`, so every status change and its `status_history` row are saved together
 
-**Status flow now includes `WITHDRAWN`:** `SUBMITTED → WITHDRAWN` (customer only, final). Leave `WITHDRAWN` claims out of the officer queue.
+**Status flow now includes `WITHDRAWN`:** the customer can withdraw from `SUBMITTED`, `IN_REVIEW` or `INFO_REQUESTED`. It's final.
+- Only the customer can choose `WITHDRAWN`, so don't offer it in the officer transition endpoint. Officers approve or reject instead.
+- Leave `WITHDRAWN` claims out of the queue. The claim's history shows who withdrew it and the reason, and the officer should be able to see that.
 
 ## AI summary (bonus)
 When a customer submits a claim, Claude writes a 1-2 sentence summary for the officer, saved in `aiSummary`. The code is in `src/ai-summary.js`.

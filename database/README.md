@@ -47,7 +47,7 @@ Customers and claims officers. **Customer personal details are stored here, so t
 | car_drivable | boolean. *Can your car still be driven?* |
 | damage_severity | `MINOR` · `MODERATE` · `MAJOR`. *How bad is the damage?* |
 | priority | `HIGH` or `LOW`. **Set automatically by the database. Don't insert or update it.** See [Priority rule](#priority-rule) |
-| status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` · `WITHDRAWN` (customer withdrew it while `SUBMITTED`) |
+| status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` · `WITHDRAWN` (the customer withdrew it before a decision) |
 | ai_summary | bonus: 1-2 sentence summary for the officer, written in the background after submit |
 | ai_summary_source | `AI` (written by Claude) or `FALLBACK` (rule-based, when Claude isn't available) |
 | assigned_officer_id | → `users.id`, set when an officer takes the claim on |

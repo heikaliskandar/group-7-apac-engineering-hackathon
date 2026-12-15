@@ -277,3 +277,31 @@ test('withdrawing keeps the claim as WITHDRAWN with history; then nothing else c
   assert.equal(tr.steps[2].label, 'Withdrawn');
   assert.equal(tr.now.title, 'You withdrew this claim');
 });
+
+test('a claim can be withdrawn while an officer is reviewing it or waiting for info, but not after the decision', { skip: !db }, async () => {
+  for (const status of ['IN_REVIEW', 'INFO_REQUESTED']) {
+    const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+    // Pretend an officer took it on (officer API is another teammate's task)
+    await db.query(
+      `INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, created_at)
+       VALUES ($1, 'SUBMITTED', 'IN_REVIEW', 2, 'OFFICER', clock_timestamp())`, [c.id]);
+    await db.query('UPDATE claims SET status = $2, assigned_officer_id = 2 WHERE id = $1', [c.id, status]);
+
+    const res = await app.inject({ method: 'DELETE', url: `/claims/${c.id}`, headers: asSam, payload: { reason: 'Settled with the other driver.' } });
+    assert.equal(res.statusCode, 200, `${status}: ${res.body}`);
+    assert.equal(res.json().status, 'WITHDRAWN');
+    assert.deepEqual(
+      res.json().history.at(-1),
+      { ...res.json().history.at(-1), fromStatus: status, toStatus: 'WITHDRAWN', reason: 'Settled with the other driver.' },
+    );
+
+    // The review did happen, so the tracker shows it as done (not skipped)
+    const tr = (await app.inject({ method: 'GET', url: `/claims/${c.id}/tracking`, headers: asSam })).json();
+    assert.deepEqual(tr.steps.map((s) => s.state), ['done', 'done', 'done']);
+    assert.equal(tr.steps[2].label, 'Withdrawn');
+  }
+
+  // Seed claim 4 is APPROVED: the decision is final
+  const approved = await app.inject({ method: 'DELETE', url: '/claims/4', headers: asSam });
+  assert.equal(approved.statusCode, 409);
+});

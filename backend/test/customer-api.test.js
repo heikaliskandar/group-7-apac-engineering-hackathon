@@ -110,11 +110,16 @@ test("editing someone else's claim returns 404", async () => {
   assert.equal(res.statusCode, 404);
 });
 
-test('a claim an officer has picked up cannot be edited or withdrawn (409)', async () => {
+test('a claim an officer has picked up can no longer be edited (409)', async () => {
   const db = fakeDb({ claim: { id: 1, customer_id: 1, status: 'IN_REVIEW' } });
-  const app = buildApp({ allowUsernameHeader: true, db });
-  const edit = await app.inject({ method: 'PATCH', url: '/claims/1', headers: asSam, payload: { location: 'X' } });
+  const edit = await buildApp({ allowUsernameHeader: true, db }).inject({ method: 'PATCH', url: '/claims/1', headers: asSam, payload: { location: 'X' } });
   assert.equal(edit.statusCode, 409);
-  const withdraw = await app.inject({ method: 'DELETE', url: '/claims/1', headers: asSam });
-  assert.equal(withdraw.statusCode, 409);
+});
+
+test('a decided claim cannot be withdrawn (409)', async () => {
+  for (const status of ['APPROVED', 'REJECTED', 'WITHDRAWN']) {
+    const db = fakeDb({ claim: { id: 1, customer_id: 1, status } });
+    const res = await buildApp({ allowUsernameHeader: true, db }).inject({ method: 'DELETE', url: '/claims/1', headers: asSam });
+    assert.equal(res.statusCode, 409, status);
+  }
 });
