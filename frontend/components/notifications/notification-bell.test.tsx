@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { mockApi } from "@/lib/api/mock/mock-api";
@@ -70,7 +70,8 @@ describe("NotificationBell (mock API, Sam's seed claims)", () => {
     signInAs("sam");
 
     await act(() => client.refetchQueries({ queryKey: ["notifications"] }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Officer assigned");
+    // The toast area is always there; wait for the toast itself to arrive.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Officer assigned"));
   });
 });
 
@@ -97,8 +98,8 @@ describe("NotificationBell for officers (mock API)", () => {
     signInAs("officer1");
 
     await act(() => client.refetchQueries({ queryKey: ["notifications"] }));
-    const toast = await screen.findByRole("status");
-    expect(toast).toHaveTextContent("Customer replied");
+    const toast = screen.getByRole("status");
+    await waitFor(() => expect(toast).toHaveTextContent("Customer replied"));
     expect(within(toast).getByRole("link", { name: "Customer replied" })).toHaveAttribute(
       "href",
       "/officer/claims/3",
