@@ -13,7 +13,7 @@ import customerClaimChangeRoutes from './routes/customer-claim-changes.js';
 import customerPhotoRoutes from './routes/customer-photos.js';
 import customerTrackingRoutes from './routes/customer-tracking.js';
 import customerNotificationRoutes from './routes/customer-notifications.js';
-// Officer team: add `import officerRoutes from './routes/officer.js';` and register it below.
+import officerRoutes from './routes/officer.js';
 
 const DEFAULT_UPLOADS_DIR = path.resolve(import.meta.dirname, '..', 'uploads');
 
@@ -55,6 +55,7 @@ export function buildApp({
   app.register(customerPhotoRoutes, { db, uploadsDir });
   app.register(customerTrackingRoutes, { db });
   app.register(customerNotificationRoutes, { db });
+  app.register(officerRoutes, { db });
 
   return app;
 }

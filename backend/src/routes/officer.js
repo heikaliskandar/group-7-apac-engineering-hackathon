@@ -1,0 +1,97 @@
+import { requireUser } from '../auth.js';
+import { withTransaction } from '../db.js';
+import { HttpError } from '../errors.js';
+import { STATUS, canTransition } from '../status.js';
+import { toClaim } from '../mappers.js';
+import { loadClaimDetail } from './claim-detail.js';
+
+const idParams = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'integer', minimum: 1 } },
+};
+
+const queueQuery = {
+  type: 'object',
+  properties: {
+    sort: { type: 'string', enum: ['urgency'] },
+    status: { type: 'string', enum: ['', ...Object.values(STATUS)] },
+  },
+};
+
+const transitionBody = {
+  type: 'object',
+  required: ['to'],
+  properties: {
+    to: { type: 'string', enum: Object.values(STATUS) },
+    reason: { type: 'string' },
+  },
+};
+
+// Locks the claim, checks the state machine, updates the claim and appends the history row.
+// All three happen in ONE transaction: if any step throws, nothing is saved.
+async function moveClaim(db, { id, to, officer, reason, assign = false }) {
+  await withTransaction(db, async (client) => {
+    const { rows } = await client.query('SELECT id, status FROM claims WHERE id = $1 FOR UPDATE', [id]);
+    if (rows.length === 0) throw new HttpError(404, `Claim ${id} not found`);
+    const from = rows[0].status;
+
+    if (assign) {
+      if (from !== STATUS.SUBMITTED) throw new HttpError(409, `Cannot assign a claim that is ${from}`);
+    } else {
+      if (!canTransition(from, to)) throw new HttpError(409, `Cannot move claim from ${from} to ${to}`);
+      if (to === STATUS.IN_REVIEW) {
+        throw new HttpError(409, 'IN_REVIEW is set by assigning the claim or by the customer replying');
+      }
+      if (!reason) throw new HttpError(400, 'A reason is required');
+    }
+
+    await client.query(
+      `UPDATE claims
+       SET status = $2, assigned_officer_id = COALESCE($3, assigned_officer_id), updated_at = now()
+       WHERE id = $1`,
+      [id, to, assign ? officer.id : null],
+    );
+    await client.query(
+      `INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, reason)
+       VALUES ($1, $2, $3, $4, 'OFFICER', $5)`,
+      [id, from, to, officer.id, reason || null],
+    );
+  });
+}
+
+export default async function officerRoutes(app, { db }) {
+  const officerOnly = requireUser(db, 'OFFICER');
+
+  // GET /claims?sort=urgency&status= : HIGH priority first, then oldest first.
+  app.get('/claims', { schema: { querystring: queueQuery }, preHandler: officerOnly }, async (request) => {
+    const status = request.query.status || null;
+    const { rows } = await db.query(
+      `SELECT * FROM claims
+       WHERE ($1::text IS NULL OR status = $1)
+       ORDER BY (priority = 'HIGH') DESC, created_at ASC, id ASC`,
+      [status],
+    );
+    return rows.map(toClaim);
+  });
+
+  // POST /claims/:id/assign : SUBMITTED -> IN_REVIEW, officer takes ownership.
+  app.post('/claims/:id/assign', { schema: { params: idParams }, preHandler: officerOnly }, async (request) => {
+    const { id } = request.params;
+    await moveClaim(db, { id, to: STATUS.IN_REVIEW, officer: request.user, assign: true });
+    return loadClaimDetail(db, id);
+  });
+
+  // POST /claims/:id/transition { to, reason } : INFO_REQUESTED / APPROVED / REJECTED.
+  app.post(
+    '/claims/:id/transition',
+    { schema: { params: idParams, body: transitionBody }, preHandler: officerOnly },
+    async (request) => {
+      const { id } = request.params;
+      const { to } = request.body;
+      const reason = (request.body.reason ?? '').trim();
+      await moveClaim(db, { id, to, officer: request.user, reason });
+      return loadClaimDetail(db, id);
+    },
+  );
+}

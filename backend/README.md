@@ -175,3 +175,14 @@ Every error is JSON: `{ "error": "message" }`.
 | 403 | Wrong role |
 | 404 | Not found, or not your claim |
 | 409 | Status change not allowed |
+
+## Officer API (claims officer)
+
+All routes need the `X-Username` header of an officer (e.g. `officer1`). Other users get 401 or 403.
+
+- `GET /claims?sort=urgency&status=` : queue, HIGH priority first, then oldest first. `status` is optional.
+- `GET /claims/:id` : full claim with `history[]`.
+- `POST /claims/:id/assign` : SUBMITTED to IN_REVIEW, assigns the calling officer.
+- `POST /claims/:id/transition` with `{ "to": "INFO_REQUESTED" | "APPROVED" | "REJECTED", "reason": "..." }`. The reason is required.
+
+Impossible moves return 409. IN_REVIEW can only be set by assign or by the customer's reply. The status update and its history row are saved in one transaction.
