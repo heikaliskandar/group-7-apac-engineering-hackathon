@@ -176,13 +176,18 @@ Every error is JSON: `{ "error": "message" }`.
 | 404 | Not found, or not your claim |
 | 409 | Status change not allowed |
 
-## Officer API (claims officer)
+## Officer API (claims officer): `src/routes/officer.js`
 
-All routes need the `X-Username` header of an officer (e.g. `officer1`). Other users get 401 or 403.
+Sign in as an officer (e.g. `officer1` / `password`) and send the token like any other request. Customers get 403.
 
-- `GET /claims?sort=urgency&status=` : queue, HIGH priority first, then oldest first. `status` is optional.
-- `GET /claims/:id` : full claim with `history[]`.
-- `POST /claims/:id/assign` : SUBMITTED to IN_REVIEW, assigns the calling officer.
-- `POST /claims/:id/transition` with `{ "to": "INFO_REQUESTED" | "APPROVED" | "REJECTED", "reason": "..." }`. The reason is required.
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/claims?status=` | The queue: HIGH priority first, then oldest first. `status` is optional |
+| GET | `/claims/:id` | Full claim with `history[]` |
+| POST | `/claims/:id/assign` | `SUBMITTED → IN_REVIEW`, and the calling officer takes it on |
+| POST | `/claims/:id/transition` | `{ "to": "INFO_REQUESTED" \| "APPROVED" \| "REJECTED", "reason": "..." }`. Reason required (400). **Only the assigned officer** (403 otherwise) |
+| GET | `/users` | Everyone in the system, for the users page |
+| GET | `/me` | Also works for officers: their own details |
 
-Impossible moves return 409. IN_REVIEW can only be set by assign or by the customer's reply. The status update and its history row are saved in one transaction.
+- Impossible moves return 409. Any other `to` (such as `IN_REVIEW` or `WITHDRAWN`) returns 400: `IN_REVIEW` comes from assign or the customer's reply, and only the customer can withdraw.
+- The status update and its history row are saved in one transaction.

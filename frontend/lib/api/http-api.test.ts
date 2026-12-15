@@ -187,8 +187,45 @@ describe("httpApi (real backend contract)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("loads the officer queue, filtered and most urgent first", async () => {
+    signInAs("officer1", "tok-officer");
+    const fetchMock = respond(200, [
+      { ...claim, id: "1", status: "SUBMITTED", priority: "LOW" },
+      { ...claim, id: "2", status: "SUBMITTED", priority: "HIGH" },
+      { ...claim, id: "4", status: "APPROVED", priority: "HIGH" },
+    ]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queue = await httpApi.listClaims({ statuses: ["SUBMITTED"] });
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://localhost:8000/claims");
+    expect(queue.map((c) => c.id)).toEqual(["2", "1"]);
+  });
+
+  it("takes a claim on with /assign and decides with /transition", async () => {
+    signInAs("officer1", "tok-officer");
+    const detail = { ...claim, photoUrls: [], history: [], replies: [] };
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => new Response(JSON.stringify(detail), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await httpApi.performAction("3", { action: "TAKE_ON" });
+    await httpApi.performAction("3", { action: "APPROVE", reason: " Repair approved. " });
+
+    const [assignUrl, assignInit] = fetchMock.mock.calls[0]!;
+    expect([assignUrl, assignInit.method]).toEqual([
+      "http://localhost:8000/claims/3/assign",
+      "POST",
+    ]);
+    const [decideUrl, decideInit] = fetchMock.mock.calls[1]!;
+    expect(decideUrl).toBe("http://localhost:8000/claims/3/transition");
+    expect(JSON.parse(decideInit.body)).toEqual({ to: "APPROVED", reason: "Repair approved." });
+  });
+
   it("answers 501 for endpoints the backend hasn't built yet", async () => {
-    const error = (await httpApi.listClaims().catch((e: unknown) => e)) as ApiError;
+    const error = (await httpApi
+      .updateProfile({ fullName: "Sam Tan", email: "sam@example.com", phone: "" })
+      .catch((e: unknown) => e)) as ApiError;
     expect(error.status).toBe(501);
   });
 });

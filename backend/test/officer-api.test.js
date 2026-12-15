@@ -43,7 +43,7 @@ function makeFakeDb({ failHistoryInsert = false } = {}) {
       return { rows: state.users.filter((u) => u.username === params[0]) };
     }
     if (s.includes('FOR UPDATE')) {
-      return { rows: state.claims.filter((c) => c.id === params[0]).map((c) => ({ id: c.id, status: c.status })) };
+      return { rows: state.claims.filter((c) => c.id === params[0]).map((c) => ({ id: c.id, status: c.status, assigned_officer_id: c.assigned_officer_id })) };
     }
     if (s.startsWith('UPDATE claims SET')) {
       const claim = state.claims.find((c) => c.id === params[0]);
@@ -133,7 +133,8 @@ test('request info flow: every change is in history, officer cannot skip the cus
   assert.equal(db.state.claims[0].status, 'INFO_REQUESTED');
 
   assert.equal((await post('/claims/1/transition', { to: 'APPROVED', reason: 'ok' })).statusCode, 409);
-  assert.equal((await post('/claims/1/transition', { to: 'IN_REVIEW', reason: 'ok' })).statusCode, 409);
+  // IN_REVIEW isn't a status an officer can pick (assign or the customer's reply sets it).
+  assert.equal((await post('/claims/1/transition', { to: 'IN_REVIEW', reason: 'ok' })).statusCode, 400);
 
   assert.equal(db.state.history.length, 2);
   assert.equal(db.state.history[1].reason, 'Send a photo of the damage');
@@ -178,4 +179,26 @@ test('status change and history succeed or fail together (rollback)', async (t) 
   assert.equal(db.state.claims[0].status, 'SUBMITTED');
   assert.equal(db.state.claims[0].assigned_officer_id, null);
   assert.equal(db.state.history.length, 0);
+});
+test('an officer can never withdraw a claim (only the customer can)', async (t) => {
+  const { db, post } = await setup(t);
+  await post('/claims/1/assign');
+  const res = await post('/claims/1/transition', { to: 'WITHDRAWN', reason: 'no' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(db.state.claims[0].status, 'IN_REVIEW');
+});
+
+test('only the assigned officer can decide a claim', async (t) => {
+  const { db, app, post } = await setup(t);
+  db.state.users.push({ id: 3, username: 'officer2', role: 'OFFICER', full_name: 'Officer Wong' });
+  await post('/claims/1/assign'); // officer1 takes it on
+  const res = await app.inject({
+    method: 'POST',
+    url: '/claims/1/transition',
+    headers: { 'x-username': 'officer2' },
+    payload: { to: 'APPROVED', reason: 'looks fine' },
+  });
+  assert.equal(res.statusCode, 403);
+  assert.equal(db.state.claims[0].status, 'IN_REVIEW');
+  assert.equal(db.state.history.length, 1);
 });

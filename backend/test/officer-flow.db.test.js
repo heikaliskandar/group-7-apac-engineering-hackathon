@@ -7,7 +7,7 @@ import { createPool } from '../src/db.js';
 
 const url = process.env.DATABASE_URL;
 const db = url ? createPool(url) : null;
-const app = db ? buildApp({ db }) : null;
+const app = db ? buildApp({ db, allowUsernameHeader: true }) : null;
 const asSam = { 'x-username': 'sam' };
 const asOfficer = { 'x-username': 'officer1' };
 const created = [];
@@ -76,4 +76,16 @@ test('officer queue lists HIGH priority before LOW', { skip: !db }, async () => 
   assert.equal(res.statusCode, 200);
   const ids = res.json().map((x) => String(x.id));
   assert.ok(ids.indexOf(String(high.id)) < ids.indexOf(String(low.id)));
+});
+test('officers can read their own details and the users list; customers cannot list users', { skip: !db }, async () => {
+  const me = await app.inject({ method: 'GET', url: '/me', headers: asOfficer });
+  assert.equal(me.statusCode, 200);
+  assert.equal(me.json().role, 'OFFICER');
+
+  const users = await app.inject({ method: 'GET', url: '/users', headers: asOfficer });
+  assert.equal(users.statusCode, 200);
+  assert.ok(users.json().some((u) => u.username === 'sam'));
+  assert.ok(users.json().every((u) => !('password_hash' in u) && !('passwordHash' in u)));
+
+  assert.equal((await app.inject({ method: 'GET', url: '/users', headers: asSam })).statusCode, 403);
 });
