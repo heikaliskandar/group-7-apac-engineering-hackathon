@@ -46,7 +46,8 @@ Customers and claims officers. **Customer personal details are stored here, so t
 | damage_severity | `MINOR` · `MODERATE` · `MAJOR`. *How bad is the damage?* |
 | priority | `HIGH` or `LOW`. **Set automatically by the database. Don't insert or update it.** See [Priority rule](#priority-rule) |
 | status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` |
-| ai_summary | bonus: AI summary of the description |
+| ai_summary | bonus: 1-2 sentence summary for the officer, written in the background after submit |
+| ai_summary_source | `AI` (written by Claude) or `FALLBACK` (rule-based, when Claude isn't available) |
 | assigned_officer_id | → `users.id`, set when an officer takes the claim on |
 | created_at, updated_at | |
 

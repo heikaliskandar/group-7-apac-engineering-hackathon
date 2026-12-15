@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS claims (
                              THEN 'HIGH' ELSE 'LOW' END
                       ) STORED,
   ai_summary          TEXT,
+  ai_summary_source   TEXT CHECK (ai_summary_source IN ('AI', 'FALLBACK')),  -- written by Claude, or the rule-based fallback
   assigned_officer_id INTEGER REFERENCES users(id),
 
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
