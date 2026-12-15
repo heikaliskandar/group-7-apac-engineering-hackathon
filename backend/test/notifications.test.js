@@ -40,17 +40,17 @@ const USERS = {
 const db = { query: async (sql, p) => (sql.includes('FROM users') ? { rows: USERS[p[0]] ? [USERS[p[0]]] : [] } : { rows: [] }) };
 
 test('officers cannot read customer notifications (403)', async () => {
-  const res = await buildApp({ db }).inject({ method: 'GET', url: '/me/notifications', headers: { 'x-username': 'officer1' } });
+  const res = await buildApp({ allowUsernameHeader: true, db }).inject({ method: 'GET', url: '/me/notifications', headers: { 'x-username': 'officer1' } });
   assert.equal(res.statusCode, 403);
 });
 
 test('a limit over 50 returns 400', async () => {
-  const res = await buildApp({ db }).inject({ method: 'GET', url: '/me/notifications?limit=500', headers: { 'x-username': 'sam' } });
+  const res = await buildApp({ allowUsernameHeader: true, db }).inject({ method: 'GET', url: '/me/notifications?limit=500', headers: { 'x-username': 'sam' } });
   assert.equal(res.statusCode, 400);
 });
 
 test('marking read with a bad date returns 400', async () => {
-  const res = await buildApp({ db }).inject({
+  const res = await buildApp({ allowUsernameHeader: true, db }).inject({
     method: 'POST', url: '/me/notifications/read', headers: { 'x-username': 'sam' }, payload: { upTo: 'yesterday' },
   });
   assert.equal(res.statusCode, 400);

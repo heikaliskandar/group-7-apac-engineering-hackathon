@@ -1,5 +1,8 @@
 -- Claims Express database. Matches the API contract in the root README.
 
+-- crypt() / gen_salt() for hashing demo passwords
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- Customers and claims officers. Customer personal details live here so the
 -- claim form can be filled in automatically.
 CREATE TABLE IF NOT EXISTS users (
@@ -8,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
   role           TEXT NOT NULL CHECK (role IN ('CUSTOMER', 'OFFICER')),
   full_name      TEXT NOT NULL,
   email          TEXT NOT NULL,
+  password_hash  TEXT,          -- bcrypt hash via pgcrypto; NULL = cannot sign in
   phone          TEXT,
   address        TEXT,
   -- Customer only
@@ -38,7 +42,7 @@ CREATE TABLE IF NOT EXISTS claims (
   description         TEXT NOT NULL,
 
   status              TEXT NOT NULL DEFAULT 'SUBMITTED'
-                      CHECK (status IN ('SUBMITTED', 'IN_REVIEW', 'INFO_REQUESTED', 'APPROVED', 'REJECTED')),
+                      CHECK (status IN ('SUBMITTED', 'IN_REVIEW', 'INFO_REQUESTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
   -- Priority questions the customer answers on the form
   anyone_injured      BOOLEAN NOT NULL,                      -- Was anyone injured?
   car_drivable        BOOLEAN NOT NULL,                      -- Can your car still be driven?
@@ -92,3 +96,22 @@ CREATE TABLE IF NOT EXISTS claim_replies (
   message     TEXT NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Customer edits to a claim (only allowed while SUBMITTED). Shown in the tracker.
+CREATE TABLE IF NOT EXISTS claim_edits (
+  id             SERIAL PRIMARY KEY,
+  claim_id       INTEGER NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
+  author_id      INTEGER NOT NULL REFERENCES users(id),
+  changed_fields TEXT[] NOT NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Sign-in sessions. Only a SHA-256 hash of the token is stored, never the token itself.
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash  TEXT PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at  TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);

@@ -20,7 +20,7 @@ export default async function customerTrackingRoutes(app, { db }) {
         throw new HttpError(404, `Claim ${id} not found`);
       }
 
-      const [history, replies, photos] = await Promise.all([
+      const [history, replies, photos, edits] = await Promise.all([
         db.query(
           `SELECT h.*, u.full_name AS actor_name
            FROM status_history h JOIN users u ON u.id = h.actor_id
@@ -29,9 +29,12 @@ export default async function customerTrackingRoutes(app, { db }) {
         ),
         db.query('SELECT * FROM claim_replies WHERE claim_id = $1', [id]),
         db.query('SELECT * FROM claim_photos WHERE claim_id = $1', [id]),
+        db.query('SELECT * FROM claim_edits WHERE claim_id = $1', [id]),
       ]);
 
-      return buildTracking({ claim: rows[0], history: history.rows, replies: replies.rows, photos: photos.rows });
+      return buildTracking({
+        claim: rows[0], history: history.rows, replies: replies.rows, photos: photos.rows, edits: edits.rows,
+      });
     },
   );
 }

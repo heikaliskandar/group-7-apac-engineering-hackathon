@@ -6,7 +6,7 @@ import path from 'node:path';
 import { requireUser } from '../auth.js';
 import { HttpError } from '../errors.js';
 import { detectImageType } from '../images.js';
-import { STATUS } from '../status.js';
+import { isFinal } from '../status.js';
 import { loadClaimDetail } from './claim-detail.js';
 
 const idParams = {
@@ -26,7 +26,7 @@ export default async function customerPhotoRoutes(app, { db, uploadsDir }) {
       if (rows.length === 0 || rows[0].customer_id !== request.user.id) {
         throw new HttpError(404, `Claim ${id} not found`);
       }
-      if (rows[0].status === STATUS.APPROVED || rows[0].status === STATUS.REJECTED) {
+      if (isFinal(rows[0].status)) {
         throw new HttpError(409, `Claim ${id} is ${rows[0].status}; photos can no longer be added`);
       }
       if (!request.isMultipart()) {

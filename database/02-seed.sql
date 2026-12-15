@@ -8,6 +8,9 @@ INSERT INTO users (id, username, role, full_name, email, phone, address, policy_
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 
+-- Every demo account uses the password "password" (matches frontend/lib/auth/demo-accounts.ts).
+UPDATE users SET password_hash = crypt('password', gen_salt('bf', 8));
+
 -- Sam last checked his notifications 10 days ago, so the 2 officer updates on claim 3 are unread.
 UPDATE users SET notifications_read_at = now() - interval '10 days' WHERE username = 'sam';
 

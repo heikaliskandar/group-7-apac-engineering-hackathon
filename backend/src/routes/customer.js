@@ -4,35 +4,17 @@ import { requireUser } from '../auth.js';
 import { withTransaction } from '../db.js';
 import { HttpError } from '../errors.js';
 import { summarizeClaim } from '../ai-summary.js';
+import { CLAIM_FIELD_SCHEMAS, assertNotFuture } from '../claim-fields.js';
 import { toClaim, toProfile } from '../mappers.js';
 import { STATUS, canTransition } from '../status.js';
 import { loadClaimDetail } from './claim-detail.js';
-
-const text = (max) => ({ type: 'string', minLength: 1, maxLength: max, pattern: '\\S' });
 
 const createClaimSchema = {
   body: {
     type: 'object',
     required: ['incidentType', 'incidentDate', 'location', 'description', 'anyoneInjured', 'carDrivable', 'damageSeverity'],
-    properties: {
-      // Personal details: the form pre-fills these from GET /me. If left out, we use the profile.
-      contactName: text(100),
-      contactEmail: { type: 'string', format: 'email', maxLength: 200 },
-      contactPhone: text(30),
-      policyNumber: text(50),
-      vehiclePlate: text(20),
-
-      // The incident: what, when, where
-      incidentType: text(100),
-      incidentDate: { type: 'string', format: 'date-time' },
-      location: text(200),
-      description: { type: 'string', minLength: 10, maxLength: 5000, pattern: '\\S' },
-
-      // Priority questions (the database works out HIGH/LOW from these)
-      anyoneInjured: { type: 'boolean' },
-      carDrivable: { type: 'boolean' },
-      damageSeverity: { type: 'string', enum: ['MINOR', 'MODERATE', 'MAJOR'] },
-    },
+    // contact*, policyNumber and vehiclePlate are optional: if left out we use the profile.
+    properties: CLAIM_FIELD_SCHEMAS,
   },
 };
 
@@ -69,9 +51,7 @@ export default async function customerRoutes(app, { db, summarize }) {
     const body = request.body;
     const user = request.user;
 
-    if (new Date(body.incidentDate) > new Date()) {
-      throw new HttpError(400, 'incidentDate cannot be in the future');
-    }
+    assertNotFuture(body.incidentDate, HttpError);
 
     const claimId = await withTransaction(db, async (client) => {
       const { rows } = await client.query(

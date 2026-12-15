@@ -47,7 +47,7 @@ function form(...files) {
 }
 
 const upload = (db, payload) =>
-  buildApp({ db, uploadsDir }).inject({
+  buildApp({ allowUsernameHeader: true, db, uploadsDir }).inject({
     method: 'POST', url: '/claims/1/photos', headers: { 'x-username': 'sam' }, payload,
   });
 
