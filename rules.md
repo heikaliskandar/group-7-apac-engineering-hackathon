@@ -1,17 +1,17 @@
 # Project brief
 
 ## Problem
-[One sentence. e.g. "Claims staff spend hours sorting claim emails and writing replies by hand."]
+claimants don't get fast reply for his claim and it takes a lot of time for claims officer to respond. also they can't see which claims are urgent or stuck.
 
 ## Users
-- [User 1, e.g. Client – submits a claim and wants a fast reply]
-- [User 2, e.g. Claims officer / team lead – reviews and approves]
+- Client – submits a claim and wants a fast reply
+- Claims officer / team lead – reviews and approves
 
 ## Workflow (the core flow – build this first)
-1. Trigger: [e.g. a new claim arrives (email text or form)]
-2. AI agent: [e.g. classify the claim type and urgency, draft a reply]
-3. Human approval: [e.g. team lead approves, edits or rejects the draft]
-4. Output: [e.g. reply is sent/saved, and every action is logged]
+1. Trigger: client create a new claim then claim officer receive a claim (email text or form)]
+2. AI agent: classify the claim type and urgency, draft a reply
+3. Human approval: claims official approves, edits or rejects the draft
+4. Output: reply is sent/saved, and every action is logged.
 
 ## Definition of done
 - [ ] A user can [submit a claim] in the UI
@@ -25,10 +25,10 @@
 - Login with real passwords, payments, email sending to real addresses, fancy styling
 
 ## Tech stack
-- Backend: [.NET 8 Web API + EF Core + SQLite]  OR  [Node.js + TypeScript + Fastify]
+- Backend: [node.js + Postgresql + Fastify]
 - Frontend: [React + Vite]
-- Database: [SQLite – no setup needed]
-- AI: [which LLM/API, or a mocked classifier if no API key is provided]
+- Database: [Postgresql]
+- AI: claude
 
 ## Rules for the AI agent
 - Work in small steps. After each step, tell me what changed and how to test it.
