@@ -7,7 +7,7 @@ import { TypewriterGreeting } from "./typewriter-greeting";
 /** Left half of the homepage: photo, logo bar and the animated greeting. */
 export function HeroPanel() {
   return (
-    <section className="relative isolate h-[clamp(88px,22dvh,220px)] overflow-hidden rounded-card bg-[#0b0b0d] text-white md:h-auto md:min-h-0">
+    <section className="relative isolate h-45 overflow-hidden rounded-card bg-[#0b0b0d] text-white sm:h-55 md:h-auto md:min-h-140">
       <Image
         src={heroImage}
         alt=""
