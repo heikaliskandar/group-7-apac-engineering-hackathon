@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
   policy_number  TEXT,
   vehicle_plate  TEXT,
   vehicle_model  TEXT,
+  -- Notifications: everything up to this moment counts as read (NULL = never read)
+  notifications_read_at TIMESTAMPTZ,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

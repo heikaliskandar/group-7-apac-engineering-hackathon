@@ -8,6 +8,9 @@ INSERT INTO users (id, username, role, full_name, email, phone, address, policy_
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 
+-- Sam last checked his notifications 10 days ago, so the 2 officer updates on claim 3 are unread.
+UPDATE users SET notifications_read_at = now() - interval '10 days' WHERE username = 'sam';
+
 -- One claim in every status. Claim 2 is "stuck": HIGH priority, submitted 4 days ago, nobody has taken it on.
 -- priority is not inserted: the database works it out from the 3 answers.
 INSERT INTO claims (id, customer_id, contact_name, contact_email, contact_phone, policy_number, vehicle_plate,
