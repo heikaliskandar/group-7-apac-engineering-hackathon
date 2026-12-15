@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { api } from "@/lib/api";
 import type { Role } from "@/lib/users/types";
-import { DEMO_PASSWORD } from "./demo-accounts";
 import { startSession } from "./session";
 
 export const signInSchema = z.object({
@@ -16,18 +15,12 @@ export type SignInResult = { ok: true; role: Role } | { ok: false; error: string
 export const INVALID_CREDENTIALS =
   "That username and password don't match. Check them and try again.";
 
-/**
- * DEMO sign-in. The backend has no login: it trusts the X-Username header. So we check the
- * shared demo password here and ask the API who the username belongs to.
- * TODO(backend): call the auth endpoint once it exists. Keep the signature.
- */
+/** Checks the username and password with the API and starts the session. */
 export async function signIn({ username, password }: SignInValues): Promise<SignInResult> {
   const key = username.trim().toLowerCase();
-  if (password !== DEMO_PASSWORD) return { ok: false, error: INVALID_CREDENTIALS };
+  const result = await api.signIn(key, password);
+  if (!result) return { ok: false, error: INVALID_CREDENTIALS };
 
-  const identity = await api.identify(key);
-  if (!identity) return { ok: false, error: INVALID_CREDENTIALS };
-
-  startSession({ ...identity, username: key });
-  return { ok: true, role: identity.role };
+  startSession({ ...result.identity, username: key, token: result.token });
+  return { ok: true, role: result.identity.role };
 }

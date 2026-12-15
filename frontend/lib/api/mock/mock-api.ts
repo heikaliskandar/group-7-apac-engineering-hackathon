@@ -10,6 +10,7 @@ import { profileUpdateSchema, type Profile, type Role } from "@/lib/users/types"
 import { ApiError } from "../api-error";
 import type { Api } from "../types";
 import { nextId, readDb, writeDb, type MockDb } from "./mock-db";
+import { DEMO_PASSWORD } from "@/lib/auth/demo-accounts";
 import { findMockUser } from "./mock-users";
 import { readAsStoredUrl } from "./mock-upload";
 
@@ -23,11 +24,14 @@ const LATENCY_MS = process.env.NODE_ENV === "test" ? 0 : 250;
  * (officer actions, uploads, profile edits, users list) work here so the UI can be finished.
  */
 export const mockApi: Api = {
-  async identify(username) {
+  async signIn(username, password) {
     await delay();
-    const user = findMockUser(username, readDb().users);
-    return user ? { id: user.id, role: user.role, fullName: user.fullName } : null;
+    // Every demo account shares one password, like database/02-seed.sql.
+    const user = password === DEMO_PASSWORD ? findMockUser(username, readDb().users) : undefined;
+    return user ? { identity: { id: user.id, role: user.role, fullName: user.fullName } } : null;
   },
+
+  async signOut() {},
 
   async getProfile() {
     await delay();
@@ -142,6 +146,22 @@ export const mockApi: Api = {
       createdAt: now,
     });
     addHistory(db, claim, "IN_REVIEW", user, now, "Customer replied with more information");
+    writeDb(db);
+    return claim;
+  },
+
+  async withdrawClaim(id, reason) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    const claim = findVisibleClaim(db, id, user);
+    if (!availableActions(claim, user).includes("WITHDRAW")) {
+      throw new ApiError(
+        409,
+        "A decision has already been made on this claim, so it can't be withdrawn. Refresh to see the latest.",
+      );
+    }
+    addHistory(db, claim, "WITHDRAWN", user, new Date().toISOString(), reason?.trim() || undefined);
     writeDb(db);
     return claim;
   },

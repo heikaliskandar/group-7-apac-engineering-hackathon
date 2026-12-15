@@ -165,4 +165,30 @@ describe("mock API (mirrors backend/README.md)", () => {
     });
     expect(progress.at(-1)).toBe(100);
   });
+
+  it("lets the customer withdraw a new claim, keeping it and its history", async () => {
+    const created = await newClaim();
+    const withdrawn = await mockApi.withdrawClaim(
+      created.id,
+      "Sorted it out with the other driver",
+    );
+    expect(withdrawn.status).toBe("WITHDRAWN");
+    expect(withdrawn.history.at(-1)).toMatchObject({
+      fromStatus: "SUBMITTED",
+      toStatus: "WITHDRAWN",
+      reason: "Sorted it out with the other driver",
+    });
+    expect(status(await mockApi.withdrawClaim(created.id).catch((e: unknown) => e))).toBe(409);
+  });
+
+  it("lets the customer withdraw while the claim is being reviewed, but not after the decision", async () => {
+    signInAs("sam");
+    expect((await mockApi.withdrawClaim("3")).status).toBe("WITHDRAWN"); // was INFO_REQUESTED
+    expect(status(await mockApi.withdrawClaim("4").catch((e: unknown) => e))).toBe(409); // APPROVED
+  });
+
+  it("checks the demo password when signing in", async () => {
+    expect(await mockApi.signIn("sam", "password")).toMatchObject({ identity: { id: "1" } });
+    expect(await mockApi.signIn("sam", "wrong")).toBeNull();
+  });
 });

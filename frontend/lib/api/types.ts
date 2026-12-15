@@ -10,6 +10,12 @@ export interface Identity {
   fullName: string;
 }
 
+export interface SignedIn {
+  identity: Identity;
+  /** Only the real backend issues tokens; the mock trusts the saved username. */
+  token?: string;
+}
+
 export interface ClaimQuery {
   statuses?: ClaimStatus[];
   assignedOfficerId?: string;
@@ -34,8 +40,13 @@ export interface UploadOptions {
  * Each method names the endpoint it maps to; "not built yet" means only the mock has it.
  */
 export interface Api {
-  /** Sign-in check: who the username belongs to, or null if nobody. */
-  identify(username: string): Promise<Identity | null>;
+  /**
+   * POST /auth/login. Who signed in, and the session token to send as
+   * `Authorization: Bearer <token>`; null if the username and password don't match.
+   */
+  signIn(username: string, password: string): Promise<SignedIn | null>;
+  /** POST /auth/logout: the token stops working at once. Never fails. */
+  signOut(): Promise<void>;
 
   /** GET /me. Officers: not built yet. */
   getProfile(): Promise<Profile>;
@@ -53,6 +64,11 @@ export interface Api {
   createClaim(input: CreateClaimInput): Promise<ClaimDetail>;
   /** POST /claims/:id/replies */
   replyToClaim(id: string, message: string): Promise<ClaimDetail>;
+  /**
+   * DELETE /claims/:id: the customer withdraws their claim any time before the decision
+   * (409 once approved, rejected or withdrawn). The claim is kept, with status WITHDRAWN.
+   */
+  withdrawClaim(id: string, reason?: string): Promise<ClaimDetail>;
   /** Not built yet (officer actions). */
   performAction(id: string, input: OfficerActionInput): Promise<ClaimDetail>;
 

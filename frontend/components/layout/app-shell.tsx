@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { HOME_FOR_ROLE } from "@/lib/auth/demo-accounts";
+import { api } from "@/lib/api";
 import { endSession, type Session } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/site";
@@ -66,6 +67,7 @@ function ShellLayout({
   const closeMenu = () => setMenuOpen(false);
 
   function signOut() {
+    void api.signOut(); // ends the session on the server; we don't wait for it
     endSession();
     queryClient.clear();
     router.replace(ROUTES.home);

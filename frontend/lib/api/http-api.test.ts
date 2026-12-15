@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { endSession } from "@/lib/auth/session";
+import { endSession, getSession } from "@/lib/auth/session";
 import { signInAs } from "@/test/session";
 import { ApiError } from "./api-error";
 import { httpApi } from "./http-api";
@@ -72,28 +72,42 @@ describe("httpApi (real backend contract)", () => {
     expect(error.message).toMatch(/Refresh the page/);
   });
 
-  it("identifies customers (200), officers (403) and unknown usernames (401)", async () => {
-    vi.stubGlobal(
-      "fetch",
-      respond(200, {
-        id: "1",
-        username: "sam",
-        role: "CUSTOMER",
-        fullName: "Sam Tan",
-        email: "sam@example.com",
-      }),
-    );
-    expect(await httpApi.identify("sam")).toEqual({
-      id: "1",
-      role: "CUSTOMER",
-      fullName: "Sam Tan",
+  it("signs in with POST /auth/login and returns the session token", async () => {
+    const fetchMock = respond(200, {
+      token: "tok-123",
+      expiresAt: "2026-12-15T10:00:00.000Z",
+      user: { id: "2", username: "officer1", role: "OFFICER", fullName: "Officer Lee" },
     });
+    vi.stubGlobal("fetch", fetchMock);
 
-    vi.stubGlobal("fetch", respond(403, { error: "Only CUSTOMER users can do this" }));
-    expect(await httpApi.identify("officer1")).toMatchObject({ role: "OFFICER" });
+    expect(await httpApi.signIn("officer1", "password")).toEqual({
+      identity: { id: "2", role: "OFFICER", fullName: "Officer Lee" },
+      token: "tok-123",
+    });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("http://localhost:8000/auth/login");
+    expect(JSON.parse(init.body)).toEqual({ username: "officer1", password: "password" });
 
-    vi.stubGlobal("fetch", respond(401, { error: "Unknown user" }));
-    expect(await httpApi.identify("nobody")).toBeNull();
+    vi.stubGlobal("fetch", respond(401, { error: "That username and password don't match." }));
+    expect(await httpApi.signIn("sam", "wrong")).toBeNull();
+  });
+
+  it("sends the session token as a Bearer header, and signs out when it has expired", async () => {
+    signInAs("sam", "tok-123");
+    const fetchMock = respond(401, { error: "Your session has expired. Please sign in again." });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(httpApi.listMyClaims()).rejects.toMatchObject({ status: 401 });
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(init.headers).toMatchObject({ Authorization: "Bearer tok-123" });
+    expect(init.headers).not.toHaveProperty("X-Username");
+    expect(getSession()).toBeNull();
+  });
+
+  it("accepts WITHDRAWN claims in lists", async () => {
+    vi.stubGlobal("fetch", respond(200, [{ ...claim, status: "WITHDRAWN" }]));
+    const [withdrawn] = await httpApi.listMyClaims();
+    expect(withdrawn?.status).toBe("WITHDRAWN");
   });
 
   it("says clearly when the server can't be reached", async () => {

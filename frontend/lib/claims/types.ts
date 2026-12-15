@@ -14,6 +14,8 @@ export const claimStatusSchema = z.enum([
   "INFO_REQUESTED",
   "APPROVED",
   "REJECTED",
+  /** The customer withdrew it before a decision was made. Final, kept for the audit trail. */
+  "WITHDRAWN",
 ]);
 export type ClaimStatus = z.infer<typeof claimStatusSchema>;
 
