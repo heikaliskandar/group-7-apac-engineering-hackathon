@@ -40,6 +40,10 @@ export interface FileUploadProps {
  * The allowed types and sizes are shown before anything is picked; progress and problems
  * are announced to screen readers.
  */
+function sameFileKey(name: string, size: number) {
+  return `${name}:${size}`;
+}
+
 export function FileUpload({ files, onAdd, onRemove, upload, onBusyChange }: FileUploadProps) {
   const inputId = useId();
   const rulesId = `${inputId}-rules`;
@@ -82,13 +86,23 @@ export function FileUpload({ files, onAdd, onRemove, upload, onBusyChange }: Fil
     const found: string[] = [];
     let count = files.length + pending.filter((item) => !item.error).length;
     const accepted: Pending[] = [];
+    // The same file picked twice would upload to the same address, so it is added only once.
+    const seen = new Set([
+      ...files.map((file) => sameFileKey(file.name, file.size)),
+      ...pending.filter((item) => !item.error).map((item) => sameFileKey(item.file.name, item.file.size)),
+    ]);
 
     for (const file of incoming) {
+      if (seen.has(sameFileKey(file.name, file.size))) {
+        found.push(`${file.name} is already added.`);
+        continue;
+      }
       const problem = fileProblem(file, count);
       if (problem) {
         found.push(problem);
         continue;
       }
+      seen.add(sameFileKey(file.name, file.size));
       count += 1;
       accepted.push({
         key: `${file.name}-${file.size}-${crypto.randomUUID()}`,
@@ -188,9 +202,10 @@ export function FileUpload({ files, onAdd, onRemove, upload, onBusyChange }: Fil
           className="flex flex-col divide-y divide-border rounded-control border border-border"
           aria-label="Your files"
         >
-          {files.map((file) => (
+          {files.map((file, index) => (
             <FileRow
-              key={file.url}
+              // A draft saved before duplicates were blocked can still hold the same file twice.
+              key={`${index}-${file.name}-${file.size}`}
               name={file.name}
               size={file.size}
               previewUrl={file.type.startsWith("image/") ? file.url : undefined}

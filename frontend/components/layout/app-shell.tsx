@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { HOME_FOR_ROLE } from "@/lib/auth/demo-accounts";
+import { api } from "@/lib/api";
 import { endSession, type Session } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/site";
@@ -66,6 +68,7 @@ function ShellLayout({
   const closeMenu = () => setMenuOpen(false);
 
   function signOut() {
+    void api.signOut(); // ends the session on the server; we don't wait for it
     endSession();
     queryClient.clear();
     router.replace(ROUTES.home);
@@ -157,6 +160,8 @@ function ShellLayout({
             <Logo variant="onLight" className="ml-1 text-lg text-heading lg:hidden" />
             <span className="flex-1" />
             <ThemeToggle />
+            {/* Only customers get notifications from the backend so far. */}
+            {user?.role === "CUSTOMER" && <NotificationBell />}
             {user && (
               <Link
                 href={ROUTES.profile}

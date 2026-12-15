@@ -2,10 +2,9 @@ import { z } from "zod";
 import { roleSchema } from "@/lib/users/types";
 
 /**
- * DEMO session: remembers who is signed in, in localStorage.
- * The backend has no login yet: it trusts the `X-Username` header (backend/README.md),
- * so the username is what matters. Id, role and name are kept to draw the layout instantly.
- * TODO(backend): replace with a real session (e.g. an HTTP-only cookie) when auth exists.
+ * Remembers who is signed in, in localStorage. With the real backend, `token` is the session
+ * token from POST /auth/login (sent as `Authorization: Bearer`, expires after 8 hours).
+ * Id, role and name are kept to draw the layout instantly.
  */
 
 const STORAGE_KEY = "claims-express.session.v2";
@@ -16,6 +15,7 @@ const sessionSchema = z.object({
   username: z.string(),
   role: roleSchema,
   fullName: z.string(),
+  token: z.string().optional(),
 });
 
 export type Session = z.infer<typeof sessionSchema>;

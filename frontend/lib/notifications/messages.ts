@@ -1,65 +1,56 @@
-import type { AppNotification, Role, StatusChange } from "./types";
-
-/** The part of a notification that depends only on the status change. */
-export type NotificationContent = Pick<AppNotification, "title" | "body" | "actionNeeded">;
+import type { ClaimDetail, HistoryEntry } from "@/lib/claims/types";
+import type { AppNotification } from "./types";
 
 /**
- * Decides who hears about a status change, and what they read.
- * Returns null when this role should not be notified (for example, Sam is not
- * told about his own reply, because he just sent it).
- *
- * Customer (Sam): officer picked up the claim, info requested, approved, rejected.
- * Officer: a new claim arrived, a customer answered an info request.
+ * What the customer reads about an officer's action. Same wording as the backend
+ * (statusEvent in backend/src/tracking.js), so the mock and the real API read alike.
  */
-export function toNotification(change: StatusChange, role: Role): NotificationContent | null {
-  const { claimId, from, to, reason } = change;
+export function officerUpdate(entry: HistoryEntry): Pick<AppNotification, "title" | "message"> {
+  switch (entry.toStatus) {
+    case "IN_REVIEW":
+      return {
+        title: "Officer assigned",
+        message: `${entry.actor.name} is now reviewing your claim.`,
+      };
+    case "INFO_REQUESTED":
+      return {
+        title: "More information requested",
+        message: entry.reason ?? "The officer needs more information.",
+      };
+    case "APPROVED":
+      return {
+        title: "Claim approved",
+        message: entry.reason ?? "Your claim has been approved.",
+      };
+    case "REJECTED":
+      return {
+        title: "Claim not approved",
+        message: entry.reason ?? "Your claim was not approved.",
+      };
+    default:
+      return { title: entry.toStatus, message: entry.reason ?? "" };
+  }
+}
 
-  if (role === "CUSTOMER") {
-    if (to === "IN_REVIEW" && from === "SUBMITTED") {
-      return {
-        title: "An officer is reviewing your claim",
-        body: `Claim ${claimId} has been picked up.`,
-        actionNeeded: false,
-      };
-    }
-    if (to === "INFO_REQUESTED") {
-      return {
-        title: "We need more information",
-        body: reason ?? `Please reply on claim ${claimId}.`,
-        actionNeeded: true,
-      };
-    }
-    if (to === "APPROVED") {
-      return {
-        title: "Your claim is approved",
-        body: reason ?? `Claim ${claimId} was approved.`,
-        actionNeeded: false,
-      };
-    }
-    if (to === "REJECTED") {
-      return {
-        title: "Your claim was not approved",
-        body: reason ?? `See claim ${claimId} for the reason.`,
-        actionNeeded: false,
-      };
-    }
-    return null;
-  }
-
-  // OFFICER
-  if (to === "SUBMITTED" && from === null) {
-    return {
-      title: "New claim submitted",
-      body: `Claim ${claimId} is waiting in the queue.`,
-      actionNeeded: true,
-    };
-  }
-  if (to === "IN_REVIEW" && from === "INFO_REQUESTED") {
-    return {
-      title: "Customer replied",
-      body: reason ?? `Claim ${claimId} is back in review.`,
-      actionNeeded: true,
-    };
-  }
-  return null;
+/**
+ * The customer's notifications for their claims: every officer action, newest first.
+ * `readAt` is when they last marked them read (null if never). Used by the mock API.
+ */
+export function notificationsFor(claims: ClaimDetail[], readAt: string | null): AppNotification[] {
+  return claims
+    .flatMap((claim) =>
+      claim.history
+        .filter((entry) => entry.actor.role === "OFFICER")
+        .map((entry) => ({
+          id: entry.id,
+          claimId: claim.id,
+          claimTitle: claim.incidentType,
+          status: entry.toStatus,
+          ...officerUpdate(entry),
+          actionRequired: entry.toStatus === "INFO_REQUESTED" && claim.status === "INFO_REQUESTED",
+          at: entry.createdAt,
+          read: readAt !== null && entry.createdAt <= readAt,
+        })),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
 }

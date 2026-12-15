@@ -18,6 +18,8 @@ export interface MockDb {
   nextClaimId: number;
   /** Next free id for history entries and replies. */
   nextRowId: number;
+  /** Per customer id: notifications up to this time count as read. */
+  notificationsReadAt?: Record<string, string>;
 }
 
 export function readDb(): MockDb {

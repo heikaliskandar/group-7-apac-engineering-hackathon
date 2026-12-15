@@ -58,16 +58,15 @@ public/images/                Static images
 
 **Rule of thumb:** a component used by one page lives in its area folder (`components/officer/`). Move it to `components/claims/` or `components/ui/` only when a second area needs it.
 
-## Data: the mock API
+## Data: mock or real backend
 
-The backend isn't ready, so `lib/api/mock/` plays the backend in the browser:
+Pages use the hooks in `hooks/use-claims.ts`, which call `api` from `lib/api/index.ts`. That is one of two implementations of the `Api` interface in `lib/api/types.ts`:
 
-- **Pages never call the mock directly.** They use the hooks in `hooks/use-claims.ts`, which call `api` from `lib/api/index.ts`.
-- **Same rules as the real backend:** only allowed status changes (409 otherwise), customers see only their own claims (404), a reason is required (400), and every change is added to the claim's history.
-- **Shared data:** it's saved in `localStorage`, so a customer and an officer in two windows of the same browser see the same claims. To reset the demo data, run `localStorage.removeItem("claims-express.mock-db.v1")` in the browser console, or clear site data.
-- **Files:** uploads keep the file name, size and type only. The real backend will store the file.
-
-**When the backend is ready:** write `lib/api/http-api.ts` implementing the `Api` interface in `lib/api/types.ts` (one `fetch` per method), and switch `api` in `lib/api/index.ts` to it. Then replace the mock session in `lib/auth/` with the real sign-in. Pages and hooks don't change.
+- **Mock (the default):** `lib/api/mock/` plays the backend in the browser, with the same rules (409 for a status change that isn't allowed, 404 for someone else's claim, 400 for a missing reason). Data is saved in `localStorage`, so a customer and an officer in two windows see the same claims. Use it to demo the officer side.
+- **Real backend:** set `NEXT_PUBLIC_API_MODE=http` (and `NEXT_PUBLIC_API_URL` if the API isn't on `http://localhost:8000`) in `.env.local`, then restart `npm run dev`. `lib/api/http-api.ts` calls the endpoints in `backend/README.md`.
+  - **Sign-in:** `POST /auth/login` gives a session token, sent as `Authorization: Bearer`. When it expires (8 hours), the app signs out and goes back to the sign-in page. Every demo account's password is `password`.
+  - **Photos:** picked in the wizard, then sent to `POST /claims/:id/photos` right after the claim is saved. JPG, PNG or WebP, up to 5 MB each.
+  - **Not in the backend yet:** the officer side (queue, decisions), profile edits and the users list show a "not available yet" message.
 
 ## Conventions
 
@@ -97,5 +96,6 @@ The backend isn't ready, so `lib/api/mock/` plays the backend in the browser:
 - [x] Approval workflow: take on, request info, approve, reject, each with a reason (`/officer/claims/[id]`)
 - [x] Users and workload (`/officer/users`)
 - [x] Bonus, mocked: AI priority and summary (`lib/claims/urgency.ts`), stuck-claims count
-- [ ] Switch `api` to the real backend (`lib/api/index.ts`), and real sign-in (`lib/auth/`)
+- [x] Real backend for the customer side (`NEXT_PUBLIC_API_MODE=http`): sign-in, claims, photos, replies, withdraw
+- [ ] Officer endpoints in the backend, then wire them in `lib/api/http-api.ts`
 - [ ] Bonus: notifications when a status changes

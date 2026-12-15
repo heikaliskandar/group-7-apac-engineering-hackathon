@@ -2,15 +2,25 @@ import { describe, expect, it } from "vitest";
 import type { ClaimStatus } from "./types";
 import { availableActions, canTransition, isClosed } from "./workflow";
 
-const ALL: ClaimStatus[] = ["SUBMITTED", "IN_REVIEW", "INFO_REQUESTED", "APPROVED", "REJECTED"];
+const ALL: ClaimStatus[] = [
+  "SUBMITTED",
+  "IN_REVIEW",
+  "INFO_REQUESTED",
+  "APPROVED",
+  "REJECTED",
+  "WITHDRAWN",
+];
 
 /** The allowed moves from the brief. Every other pair must be blocked. */
 const ALLOWED = new Set([
   "SUBMITTED→IN_REVIEW",
+  "SUBMITTED→WITHDRAWN",
   "IN_REVIEW→INFO_REQUESTED",
   "IN_REVIEW→APPROVED",
   "IN_REVIEW→REJECTED",
+  "IN_REVIEW→WITHDRAWN",
   "INFO_REQUESTED→IN_REVIEW",
+  "INFO_REQUESTED→WITHDRAWN",
 ]);
 
 describe("status transitions", () => {
@@ -23,8 +33,8 @@ describe("status transitions", () => {
     }
   }
 
-  it("treats only Approved and Rejected as closed", () => {
-    expect(ALL.filter(isClosed)).toEqual(["APPROVED", "REJECTED"]);
+  it("treats Approved, Rejected and Withdrawn as closed", () => {
+    expect(ALL.filter(isClosed)).toEqual(["APPROVED", "REJECTED", "WITHDRAWN"]);
   });
 });
 
@@ -52,17 +62,33 @@ describe("availableActions", () => {
   });
 
   it("lets the owning customer reply only when info is requested", () => {
-    expect(availableActions(claim("INFO_REQUESTED", "o1"), customer)).toEqual(["REPLY"]);
-    expect(availableActions(claim("IN_REVIEW", "o1"), customer)).toEqual([]);
+    expect(availableActions(claim("INFO_REQUESTED", "o1"), customer)).toEqual([
+      "REPLY",
+      "WITHDRAW",
+    ]);
+    expect(availableActions(claim("IN_REVIEW", "o1"), customer)).not.toContain("REPLY");
     expect(availableActions(claim("INFO_REQUESTED", "o1"), { id: "c2", role: "CUSTOMER" })).toEqual(
       [],
     );
+  });
+
+  it("lets the owning customer withdraw any time before the decision", () => {
+    expect(availableActions(claim("SUBMITTED"), customer)).toEqual(["WITHDRAW"]);
+    expect(availableActions(claim("IN_REVIEW", "o1"), customer)).toEqual(["WITHDRAW"]);
+    expect(availableActions(claim("SUBMITTED"), { id: "c2", role: "CUSTOMER" })).toEqual([]);
+  });
+
+  it("never lets an officer withdraw a claim", () => {
+    for (const status of ["SUBMITTED", "IN_REVIEW", "INFO_REQUESTED"] as const) {
+      expect(availableActions(claim(status, "o1"), officer)).not.toContain("WITHDRAW");
+    }
   });
 
   it("offers nothing on a closed claim", () => {
     for (const user of [officer, customer]) {
       expect(availableActions(claim("APPROVED", "o1"), user)).toEqual([]);
       expect(availableActions(claim("REJECTED", "o1"), user)).toEqual([]);
+      expect(availableActions(claim("WITHDRAWN"), user)).toEqual([]);
     }
   });
 });

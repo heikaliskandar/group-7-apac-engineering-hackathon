@@ -1,33 +1,29 @@
-import type { Role } from "@/lib/auth/demo-accounts";
-
-export type { Role };
+import { z } from "zod";
+import { claimStatusSchema } from "@/lib/claims/types";
 
 /**
- * Claim statuses from the API contract in the root README.
- * TODO(api): import this from the shared API types once the API client lands.
+ * One officer action on one of the customer's claims, as GET /me/notifications returns it
+ * (backend/src/routes/customer-notifications.js). The id is the status-history id.
  */
-export type ClaimStatus = "SUBMITTED" | "IN_REVIEW" | "INFO_REQUESTED" | "APPROVED" | "REJECTED";
+export const notificationSchema = z.object({
+  id: z.string(),
+  claimId: z.string(),
+  /** The claim's incident type, e.g. "Windscreen damage". */
+  claimTitle: z.string(),
+  status: claimStatusSchema,
+  title: z.string(),
+  message: z.string(),
+  /** True while the officer is still waiting for the customer's answer. */
+  actionRequired: z.boolean(),
+  /** ISO time of the officer's action. */
+  at: z.string(),
+  read: z.boolean(),
+});
+export type AppNotification = z.infer<typeof notificationSchema>;
 
-/** One status change on one claim: the raw event every notification starts from. */
-export interface StatusChange {
-  claimId: string;
-  /** null when the claim was just created. */
-  from: ClaimStatus | null;
-  to: ClaimStatus;
-  /** The officer's reason (info request, approval, rejection) or the customer's reply. */
-  reason?: string;
-  /** ISO 8601 time of the change. */
-  at: string;
-}
-
-/** What the bell, the toast and the browser pop-up show. */
-export interface AppNotification {
-  id: string;
-  claimId: string;
-  title: string;
-  body: string;
-  at: string;
-  /** True when the reader has to act (e.g. Sam must answer an info request). */
-  actionNeeded: boolean;
-  read: boolean;
-}
+/** Newest first, with the unread count for the bell's badge. */
+export const notificationFeedSchema = z.object({
+  unreadCount: z.number().int().nonnegative(),
+  items: z.array(notificationSchema),
+});
+export type NotificationFeed = z.infer<typeof notificationFeedSchema>;
