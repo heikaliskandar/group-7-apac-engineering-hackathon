@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { ThemeProvider } from "@/components/theme/theme-provider";
+import { Providers } from "@/components/providers";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // next-themes changes the class on <html> before React loads, so suppress the expected mismatch.
     <html lang="en" className={jakarta.variable} suppressHydrationWarning>
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

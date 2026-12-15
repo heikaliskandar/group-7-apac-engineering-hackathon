@@ -1,12 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetDb } from "@/lib/api/mock/mock-db";
 import { DEMO_PASSWORD } from "./demo-accounts";
+import { getSession } from "./session";
 import { INVALID_CREDENTIALS, signIn } from "./sign-in";
 
 describe("signIn (demo accounts)", () => {
-  it("signs a customer in", async () => {
+  beforeEach(() => resetDb());
+
+  it("signs a customer in and remembers who they are", async () => {
     await expect(signIn({ username: "sam", password: DEMO_PASSWORD })).resolves.toEqual({
       ok: true,
       role: "CUSTOMER",
+    });
+    expect(getSession()).toEqual({
+      id: "1",
+      username: "sam",
+      role: "CUSTOMER",
+      fullName: "Sam Tan",
     });
   });
 

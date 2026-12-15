@@ -1,26 +1,18 @@
 import { ROUTES } from "@/lib/site";
+import type { Role } from "@/lib/users/types";
 
-export type Role = "CUSTOMER" | "OFFICER";
-
-export interface DemoAccount {
-  username: string;
-  label: string;
-  role: Role;
-}
-
-/**
- * Fictional accounts for the hackathon demo. Every account uses DEMO_PASSWORD.
- * Remove this file once the backend provides real sign-in.
- */
-export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
-  { username: "sam", label: "Customer", role: "CUSTOMER" },
-  { username: "officer1", label: "Claims officer", role: "OFFICER" },
+/** Accounts listed on the sign-in page: the users in database/02-seed.sql. */
+export const DEMO_ACCOUNTS: ReadonlyArray<{ username: string; label: string }> = [
+  { username: "sam", label: "Customer" },
+  { username: "alex", label: "Customer" },
+  { username: "officer1", label: "Claims officer" },
+  { username: "officer2", label: "Claims officer" },
 ];
 
 export const DEMO_PASSWORD = "password";
 
 /** Where each role lands after signing in. */
 export const HOME_FOR_ROLE: Record<Role, string> = {
-  CUSTOMER: ROUTES.newClaim,
+  CUSTOMER: ROUTES.myClaims,
   OFFICER: ROUTES.officerQueue,
 };
