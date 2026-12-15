@@ -36,29 +36,36 @@ export function ClaimList({
 
 function CustomerCards({ claims }: { claims: Claim[] }) {
   return (
-    <ul className="flex flex-col divide-y divide-border">
+    <ul className="flex flex-col">
       {claims.map((claim) => {
         const Icon = incidentIcon(claim.incidentType);
         return (
-          <li key={claim.id}>
+          <li key={claim.id} className="border-t border-border first:border-t-0">
             <Link
               href={ROUTES.claim(claim.id)}
-              className="-mx-2 flex items-center gap-4 rounded-control px-2 py-4 hover:bg-surface-2"
+              className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-4 transition-colors hover:bg-surface-2 sm:grid-cols-[auto_minmax(0,1fr)_11rem_8rem_auto] sm:px-6"
             >
-              <span className="grid size-11 flex-none place-items-center rounded-full bg-surface-2 text-heading">
-                <Icon className="size-5.5" aria-hidden="true" />
+              <span className="grid size-10 place-items-center rounded-control border border-border text-muted transition-colors group-hover:border-line group-hover:text-heading">
+                <Icon className="size-5" aria-hidden="true" />
               </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <strong className="text-heading">{claim.incidentType}</strong>
-                  <span className="text-muted">{formatReference(claim.id)}</span>
-                </span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <StatusBadge status={claim.status} audience="customer" />
-                  <span className="text-muted">Reported {formatDate(claim.createdAt)}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-heading">{claim.incidentType}</span>
+                <span className="text-sm text-muted tabular-nums">
+                  {formatReference(claim.id)}
+                  <span className="sm:hidden"> · {formatDate(claim.createdAt)}</span>
                 </span>
               </span>
-              <ChevronRight className="size-5 flex-none text-muted" aria-hidden="true" />
+              <span className="col-start-2 row-start-2 sm:col-start-auto sm:row-start-auto">
+                <StatusBadge status={claim.status} audience="customer" />
+              </span>
+              <span className="hidden text-sm text-muted tabular-nums sm:block">
+                <span className="sr-only">Reported </span>
+                {formatDate(claim.createdAt)}
+              </span>
+              <ChevronRight
+                className="col-start-3 row-span-2 row-start-1 size-5 text-line-strong transition-transform group-hover:translate-x-0.5 group-hover:text-heading sm:col-start-auto sm:row-span-1 sm:row-start-auto"
+                aria-hidden="true"
+              />
             </Link>
           </li>
         );

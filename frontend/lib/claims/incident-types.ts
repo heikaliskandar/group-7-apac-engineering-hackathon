@@ -49,7 +49,18 @@ export const INCIDENT_TYPES: readonly IncidentTypeOption[] = [
   },
 ];
 
-/** The icon for a saved incident type. Older claims may use other text, so fall back to "?". */
+/** Words in older or free-text incident types, matched to the closest icon. */
+const ICON_KEYWORDS: Array<[RegExp, LucideIcon]> = [
+  [/flood|storm|rain|tree|weather/i, CloudRain],
+  [/windscreen|window|glass/i, ShieldAlert],
+  [/theft|stolen|break/i, KeyRound],
+  [/park/i, SquareParking],
+  [/road|accident|collision|crash|mirror|scratch|dent/i, Car],
+];
+
+/** The icon for a saved incident type, guessing from its words when it isn't one of our options. */
 export function incidentIcon(incidentType: string): LucideIcon {
-  return INCIDENT_TYPES.find((option) => option.value === incidentType)?.icon ?? CircleHelp;
+  const exact = INCIDENT_TYPES.find((option) => option.value === incidentType);
+  if (exact) return exact.icon;
+  return ICON_KEYWORDS.find(([pattern]) => pattern.test(incidentType))?.[1] ?? CircleHelp;
 }
