@@ -58,7 +58,9 @@ describe("NewClaimWizard", () => {
     expect(screen.getByText("Pavilion KL car park")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Send my claim/ }));
 
-    expect(await screen.findByRole("heading", { name: "Your claim has been sent" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Your claim has been sent" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("CLM-0007")).toBeInTheDocument();
     expect(loadDraft("sam")).toBeNull();
   });
