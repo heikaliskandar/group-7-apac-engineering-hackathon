@@ -2,6 +2,7 @@
 // Built from status_history (no separate notifications table), so they always match
 // what really happened. The frontend polls GET /me/notifications, e.g. every 30 seconds.
 import { requireUser } from '../auth.js';
+import { HttpError } from '../errors.js';
 import { statusEvent } from '../tracking.js';
 
 export function toNotification(row, readAt) {
@@ -15,7 +16,8 @@ export function toNotification(row, readAt) {
     message: event.description,
     actionRequired: row.to_status === 'INFO_REQUESTED' && row.claim_status === 'INFO_REQUESTED',
     at: row.created_at,
-    read: readAt != null && new Date(row.created_at) <= new Date(readAt),
+    // Read if covered by "Mark all read", or opened on its own (notification_reads).
+    read: Boolean(row.read_one) || (readAt != null && new Date(row.created_at) <= new Date(readAt)),
   };
 }
 
@@ -44,7 +46,12 @@ const OFFICER_EVENTS = `
   JOIN claims c ON c.id = h.claim_id
   JOIN users u ON u.id = h.actor_id
   WHERE c.customer_id = $1 AND h.actor_role = 'OFFICER'`;
-const IS_UNREAD = `($2::timestamptz IS NULL OR date_trunc('milliseconds', h.created_at) > $2)`;
+const READ_ONE = `EXISTS (SELECT 1 FROM notification_reads r WHERE r.user_id = $1 AND r.history_id = h.id)`;
+const IS_UNREAD = `($2::timestamptz IS NULL OR date_trunc('milliseconds', h.created_at) > $2) AND NOT ${READ_ONE}`;
+
+const readOneSchema = {
+  params: { type: 'object', properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'] },
+};
 
 export default async function customerNotificationRoutes(app, { db }) {
   const customerOnly = requireUser(db, 'CUSTOMER');
@@ -59,7 +66,8 @@ export default async function customerNotificationRoutes(app, { db }) {
     const user = request.user;
     const readAt = user.notifications_read_at;
     const { rows } = await db.query(
-      `SELECT h.*, u.full_name AS actor_name, c.incident_type, c.status AS claim_status
+      `SELECT h.*, u.full_name AS actor_name, c.incident_type, c.status AS claim_status,
+              ${READ_ONE} AS read_one
        ${OFFICER_EVENTS}
        ORDER BY h.created_at DESC, h.id DESC
        LIMIT $2`,
@@ -83,5 +91,22 @@ export default async function customerNotificationRoutes(app, { db }) {
       [request.user.id, upTo],
     );
     return { unreadCount: await unreadCount(request.user.id, rows[0].notifications_read_at) };
+  });
+
+  // Mark one notification as read (when the customer opens it). Only officer actions on
+  // their own claims count; anything else is "not found" so ids can't be probed.
+  app.post('/me/notifications/:id/read', { schema: readOneSchema, preHandler: customerOnly }, async (request) => {
+    const user = request.user;
+    const { rowCount } = await db.query(
+      `INSERT INTO notification_reads (user_id, history_id)
+       SELECT $1, h.id ${OFFICER_EVENTS} AND h.id = $2
+       ON CONFLICT DO NOTHING`,
+      [user.id, request.params.id],
+    );
+    if (rowCount === 0) {
+      const { rows } = await db.query(`SELECT 1 ${OFFICER_EVENTS} AND h.id = $2`, [user.id, request.params.id]);
+      if (rows.length === 0) throw new HttpError(404, `Notification ${request.params.id} not found`);
+    }
+    return { unreadCount: await unreadCount(user.id, user.notifications_read_at) };
   });
 }

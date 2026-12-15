@@ -88,6 +88,15 @@ CREATE TABLE IF NOT EXISTS status_history (
 
 CREATE INDEX IF NOT EXISTS status_history_claim_idx ON status_history (claim_id, created_at);
 
+-- Single notifications the customer opened. A notification is read if it is on or before
+-- users.notifications_read_at ("Mark all read") OR it has a row here (opened on its own).
+CREATE TABLE IF NOT EXISTS notification_reads (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  history_id  INTEGER NOT NULL REFERENCES status_history(id) ON DELETE CASCADE,
+  read_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, history_id)
+);
+
 -- Customer answers to "Can you send us more information?"
 CREATE TABLE IF NOT EXISTS claim_replies (
   id          SERIAL PRIMARY KEY,

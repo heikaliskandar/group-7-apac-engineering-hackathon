@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { claimKeys } from "@/hooks/use-claims";
 import { api } from "@/lib/api";
 import { showBrowserPopup } from "@/lib/notifications/browser-popup";
-import type { AppNotification } from "@/lib/notifications/types";
+import type { AppNotification, NotificationFeed } from "@/lib/notifications/types";
 
 /** How often to check for officer updates. Real-time push is out of scope (backend/README.md). */
 export const NOTIFICATIONS_POLL_MS = 30_000;
@@ -47,10 +47,39 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
     void queryClient.invalidateQueries({ queryKey: claimKeys.all });
   }, [query.data, queryClient]);
 
+  /** Updates the cached feed straight away, so the badge drops without waiting for the server. */
+  function markLocally(isNowRead: (item: AppNotification) => boolean) {
+    queryClient.setQueryData<NotificationFeed>(notificationKeys.all, (feed) => {
+      if (!feed) return feed;
+      let cleared = 0;
+      const items = feed.items.map((item) => {
+        if (item.read || !isNowRead(item)) return item;
+        cleared += 1;
+        return { ...item, read: true };
+      });
+      return { ...feed, items, unreadCount: Math.max(0, feed.unreadCount - cleared) };
+    });
+  }
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+
   const markRead = useMutation({
     // Up to the newest item shown, so an update that lands meanwhile stays unread.
-    mutationFn: () => api.markNotificationsRead(query.data?.items[0]?.at),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+    mutationFn: (upTo: string | undefined) => api.markNotificationsRead(upTo),
+    onMutate: async (upTo) => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      markLocally((item) => upTo === undefined || item.at <= upTo);
+    },
+    onSettled: refresh,
+  });
+
+  const markOneRead = useMutation({
+    mutationFn: (id: string) => api.markNotificationRead(id),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: notificationKeys.all });
+      markLocally((item) => item.id === id);
+    },
+    onSettled: refresh,
   });
 
   const dismissToast = useCallback(
@@ -64,7 +93,9 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
     isError: query.isError,
     toasts,
     dismissToast,
-    markAllRead: () => markRead.mutate(),
+    markAllRead: () => markRead.mutate(query.data?.items[0]?.at),
+    /** Marks one notification read, e.g. when the person opens it. */
+    markOneRead: (id: string) => markOneRead.mutate(id),
     isMarkingRead: markRead.isPending,
   };
 }

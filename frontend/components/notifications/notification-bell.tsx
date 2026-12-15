@@ -19,8 +19,16 @@ import { NotificationToasts } from "./notification-toast";
  * and the browser pop-up permission. Each item links to its claim.
  */
 export function NotificationBell({ className }: { className?: string }) {
-  const { items, toasts, unreadCount, isError, markAllRead, isMarkingRead, dismissToast } =
-    useNotifications();
+  const {
+    items,
+    toasts,
+    unreadCount,
+    isError,
+    markAllRead,
+    markOneRead,
+    isMarkingRead,
+    dismissToast,
+  } = useNotifications();
   const [open, setOpen] = useState(false);
   // Only shown inside the dropdown, which never renders on the server, so reading
   // the browser permission here cannot cause a hydration mismatch.
@@ -97,7 +105,14 @@ export function NotificationBell({ className }: { className?: string }) {
           ) : (
             <ul className="max-h-96 divide-y divide-border overflow-y-auto">
               {items.map((item) => (
-                <NotificationItem key={item.id} item={item} onOpen={() => setOpen(false)} />
+                <NotificationItem
+                  key={item.id}
+                  item={item}
+                  onOpen={() => {
+                    if (!item.read) markOneRead(item.id);
+                    setOpen(false);
+                  }}
+                />
               ))}
             </ul>
           )}
@@ -112,7 +127,7 @@ export function NotificationBell({ className }: { className?: string }) {
         </div>
       )}
 
-      <NotificationToasts toasts={toasts} onDismiss={dismissToast} />
+      <NotificationToasts toasts={toasts} onDismiss={dismissToast} onOpen={markOneRead} />
     </div>
   );
 }

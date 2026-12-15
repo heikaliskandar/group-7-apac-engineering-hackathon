@@ -27,6 +27,11 @@ test('read is true for notifications at or before the read mark', () => {
   assert.equal(toNotification(row(), '2026-12-12T01:59:59.999Z').read, false);
 });
 
+test('a notification opened on its own is read even after the read mark', () => {
+  assert.equal(toNotification(row({ read_one: true }), '2026-12-11T00:00:00.000Z').read, true);
+  assert.equal(toNotification(row({ read_one: true }), null).read, true);
+});
+
 test('approval and rejection notifications show the reason', () => {
   assert.equal(toNotification(row({ to_status: 'APPROVED', reason: 'Covered.' }), null).message, 'Covered.');
   assert.equal(toNotification(row({ to_status: 'REJECTED', reason: 'Not covered.' }), null).title, 'Claim not approved');
@@ -46,6 +51,13 @@ test('officers cannot read customer notifications (403)', async () => {
 
 test('a limit over 50 returns 400', async () => {
   const res = await buildApp({ allowUsernameHeader: true, db }).inject({ method: 'GET', url: '/me/notifications?limit=500', headers: { 'x-username': 'sam' } });
+  assert.equal(res.statusCode, 400);
+});
+
+test('marking one notification read with a bad id returns 400', async () => {
+  const res = await buildApp({ allowUsernameHeader: true, db }).inject({
+    method: 'POST', url: '/me/notifications/abc/read', headers: { 'x-username': 'sam' },
+  });
   assert.equal(res.statusCode, 400);
 });
 

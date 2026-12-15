@@ -202,6 +202,18 @@ describe("mock API (mirrors backend/README.md)", () => {
       actionRequired: true,
     });
 
+    const first = feed.items.find((item) => !item.read)!;
+    expect(await mockApi.markNotificationRead(first.id)).toEqual({
+      unreadCount: feed.unreadCount - 1,
+    });
+    const after = await mockApi.getNotifications();
+    expect(after.items.find((item) => item.id === first.id)?.read).toBe(true);
+    // Opening it twice doesn't count twice; an id that isn't one of mine is "not found".
+    expect(await mockApi.markNotificationRead(first.id)).toEqual({
+      unreadCount: feed.unreadCount - 1,
+    });
+    expect(status(await mockApi.markNotificationRead("999999").catch((e: unknown) => e))).toBe(404);
+
     expect(await mockApi.markNotificationsRead(feed.items[0]!.at)).toEqual({ unreadCount: 0 });
     expect((await mockApi.getNotifications()).items.every((item) => item.read)).toBe(true);
 
