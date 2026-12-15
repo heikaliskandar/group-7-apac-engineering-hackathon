@@ -35,6 +35,35 @@ The API loads that user from the `users` table. It returns **401** if the header
 | POST | `/claims/:id/replies` | `{ message }`. Answers an info request: `INFO_REQUESTED → IN_REVIEW`. Returns 409 if the claim isn't waiting for info |
 | POST | `/claims/:id/photos` | Upload photos as `multipart/form-data`, field name `photos`. Returns 201 with the claim and its `photoUrls[]` |
 | GET | `/uploads/<file>` | Download an uploaded photo (the URLs in `photoUrls`) |
+| GET | `/claims/:id/tracking` | **Parcel-tracker view** of the customer's own claim (see below) |
+
+**Tracking response** (`GET /claims/3/tracking`, shortened):
+```json
+{
+  "status": "INFO_REQUESTED",
+  "actionRequired": true,
+  "now": {
+    "title": "We need more information from you",
+    "description": "Please reply to the officer's question below so we can continue.",
+    "question": "Please upload a close-up photo of the crack..."
+  },
+  "steps": [
+    { "key": "SUBMITTED", "label": "Submitted",       "state": "done",     "at": "..." },
+    { "key": "IN_REVIEW", "label": "Waiting for you", "state": "current",  "at": "..." },
+    { "key": "DECISION",  "label": "Decision",        "state": "upcoming", "at": null }
+  ],
+  "timeline": [
+    { "at": "...", "type": "STATUS", "title": "More information requested", "description": "Please upload...", "actorName": "Officer Lee" },
+    { "at": "...", "type": "STATUS", "title": "Officer assigned", "description": "Officer Lee is now reviewing your claim." },
+    { "at": "...", "type": "PHOTOS", "title": "You added a photo", "description": "" },
+    { "at": "...", "type": "STATUS", "title": "Claim submitted",  "description": "We received your claim." }
+  ]
+}
+```
+- **`steps`** is the 3-step progress bar. `state` is `done`, `current` or `upcoming`, and `at` is the first time the step was reached.
+- **`now`** says, in plain English, what's happening and what comes next. `question` is the officer's exact request when `actionRequired` is true.
+- **`timeline`** lists every event, newest first: status changes, the customer's replies (`REPLY`) and photo uploads (`PHOTOS`).
+- The wording lives in `src/tracking.js`. Change the text there.
 
 **Photo rules:**
 - Up to **5 photos** per upload, each at most **5 MB**. A bigger file returns **413**.

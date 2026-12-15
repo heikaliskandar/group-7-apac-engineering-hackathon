@@ -97,3 +97,32 @@ test('a customer can upload a photo and then download it', { skip: !db }, async 
   const path = await import('node:path');
   await unlink(path.resolve(import.meta.dirname, '..', 'uploads', url.replace('/uploads/', '')));
 });
+
+test('tracking follows the claim from submitted to replied', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  const track = async () => (await app.inject({ method: 'GET', url: `/claims/${c.id}/tracking`, headers: asSam })).json();
+
+  let tr = await track();
+  assert.equal(tr.steps[0].state, 'current');
+  assert.equal(tr.timeline[0].title, 'Claim submitted');
+
+  // Pretend an officer took it on and asked for info (officer API is another teammate's task).
+  await db.query(
+    `INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, reason, created_at) VALUES
+     ($1, 'SUBMITTED', 'IN_REVIEW', 2, 'OFFICER', NULL, now() + interval '1 second'),
+     ($1, 'IN_REVIEW', 'INFO_REQUESTED', 2, 'OFFICER', 'Which car park level?', now() + interval '2 seconds')`,
+    [c.id],
+  );
+  await db.query(`UPDATE claims SET status = 'INFO_REQUESTED' WHERE id = $1`, [c.id]);
+
+  tr = await track();
+  assert.equal(tr.actionRequired, true);
+  assert.equal(tr.now.question, 'Which car park level?');
+});
+
+test("a customer cannot track someone else's claim (404), and officers can't use it (403)", { skip: !db }, async () => {
+  const notMine = await app.inject({ method: 'GET', url: '/claims/2/tracking', headers: asSam });
+  assert.equal(notMine.statusCode, 404);
+  const officer = await app.inject({ method: 'GET', url: '/claims/1/tracking', headers: { 'x-username': 'officer1' } });
+  assert.equal(officer.statusCode, 403);
+});

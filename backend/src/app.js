@@ -9,6 +9,7 @@ import { MAX_PHOTO_BYTES, MAX_PHOTOS_PER_UPLOAD } from './images.js';
 import claimDetailRoutes from './routes/claim-detail.js';
 import customerRoutes from './routes/customer.js';
 import customerPhotoRoutes from './routes/customer-photos.js';
+import customerTrackingRoutes from './routes/customer-tracking.js';
 // Officer team: add `import officerRoutes from './routes/officer.js';` and register it below.
 
 const DEFAULT_UPLOADS_DIR = path.resolve(import.meta.dirname, '..', 'uploads');
@@ -42,6 +43,7 @@ export function buildApp({
   app.register(claimDetailRoutes, { db });
   app.register(customerRoutes, { db });
   app.register(customerPhotoRoutes, { db, uploadsDir });
+  app.register(customerTrackingRoutes, { db });
 
   return app;
 }
