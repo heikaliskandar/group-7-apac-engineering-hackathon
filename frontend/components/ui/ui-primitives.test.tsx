@@ -197,3 +197,32 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("Required marks", () => {
+  it("show a visible * on required fields and questions, and mark the inputs required", () => {
+    render(
+      <>
+        <FormField htmlFor="who" label="Full name" required>
+          <input id="who" aria-required="true" />
+        </FormField>
+        <ChoiceCards
+          name="hurt2"
+          legend="Was anyone hurt?"
+          required
+          options={[{ value: "yes", label: "Yes" }]}
+          value={undefined}
+          onChange={() => {}}
+        />
+      </>,
+    );
+    expect(screen.getByText("Full name").textContent).toBe("Full name*");
+    expect(screen.getByRole("textbox", { name: "Full name" })).toHaveAttribute(
+      "aria-required",
+      "true",
+    );
+    expect(screen.getByRole("group", { name: "Was anyone hurt?" })).toHaveTextContent(
+      "Was anyone hurt?*",
+    );
+    expect(screen.getByRole("radio", { name: "Yes" })).toBeRequired();
+  });
+});

@@ -28,8 +28,8 @@ describe("SignInForm", () => {
 
   it("sends a customer to their claims", async () => {
     render(<SignInForm />);
-    await userEvent.type(screen.getByLabelText("Username"), "sam");
-    await userEvent.type(screen.getByLabelText("Password"), "password");
+    await userEvent.type(screen.getByLabelText(/^Username\*?$/), "sam");
+    await userEvent.type(screen.getByLabelText(/^Password\*?$/), "password");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(ROUTES.myClaims));
@@ -39,7 +39,7 @@ describe("SignInForm", () => {
     render(<SignInForm />);
     await userEvent.click(screen.getByRole("button", { name: "officer1" }));
 
-    expect(screen.getByLabelText("Username")).toHaveValue("officer1");
+    expect(screen.getByLabelText(/^Username\*?$/)).toHaveValue("officer1");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(ROUTES.officerQueue));
@@ -47,18 +47,18 @@ describe("SignInForm", () => {
 
   it("shows an error and clears the password when the details are wrong", async () => {
     render(<SignInForm />);
-    await userEvent.type(screen.getByLabelText("Username"), "sam");
-    await userEvent.type(screen.getByLabelText("Password"), "wrong");
+    await userEvent.type(screen.getByLabelText(/^Username\*?$/), "sam");
+    await userEvent.type(screen.getByLabelText(/^Password\*?$/), "wrong");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("don't match");
-    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText(/^Password\*?$/)).toHaveValue("");
     expect(push).not.toHaveBeenCalled();
   });
 
   it("toggles password visibility", async () => {
     render(<SignInForm />);
-    const password = screen.getByLabelText("Password");
+    const password = screen.getByLabelText(/^Password\*?$/);
     expect(password).toHaveAttribute("type", "password");
 
     await userEvent.click(screen.getByRole("button", { name: "Show" }));

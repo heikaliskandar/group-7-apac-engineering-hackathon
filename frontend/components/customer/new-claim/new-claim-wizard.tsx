@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RequiredNote } from "@/components/ui/required-mark";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
 import { StepProgress } from "@/components/ui/step-progress";
 import { useCreateClaim } from "@/hooks/use-claims";
@@ -160,6 +161,7 @@ function Wizard({ username }: { username: string }) {
           className="flex flex-col gap-6"
         >
           <StepProgress steps={STEP_TITLES} current={screen.step} />
+          {screen.fields.length > 0 && <RequiredNote />}
 
           <WizardScreen
             screen={screen}

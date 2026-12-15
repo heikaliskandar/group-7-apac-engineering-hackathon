@@ -14,7 +14,7 @@ describe("ProfileForm", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<ProfileForm profile={sam} onSave={onSave} />);
 
-    const email = screen.getByLabelText("Email address");
+    const email = screen.getByLabelText(/^Email\ address\*?$/);
     await userEvent.clear(email);
     await userEvent.type(email, "not-an-email");
     await userEvent.tab();

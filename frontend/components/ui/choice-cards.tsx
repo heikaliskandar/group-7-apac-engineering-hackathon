@@ -3,6 +3,7 @@
 import { CircleCheck, type LucideIcon } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { RequiredMark } from "./required-mark";
 
 export interface ChoiceOption<T extends string> {
   value: T;
@@ -25,6 +26,7 @@ export function ChoiceCards<T extends string>({
   error,
   columns = 1,
   legendClassName,
+  required = false,
 }: {
   name: string;
   legend: string;
@@ -37,6 +39,8 @@ export function ChoiceCards<T extends string>({
   columns?: 1 | 2 | 3;
   /** e.g. make the legend the page's main heading size in the wizard. */
   legendClassName?: string;
+  /** Shows a red * after the question; screen readers hear "required" on the answers. */
+  required?: boolean;
 }) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
@@ -48,7 +52,10 @@ export function ChoiceCards<T extends string>({
       aria-invalid={Boolean(error)}
       className="flex min-w-0 flex-col gap-3"
     >
-      <legend className={cn("mb-1 font-semibold text-heading", legendClassName)}>{legend}</legend>
+      <legend className={cn("mb-1 font-semibold text-heading", legendClassName)}>
+        {legend}
+        {required && <RequiredMark />}
+      </legend>
       {hint && (
         <p id={hintId} className="-mt-1 text-muted">
           {hint}
@@ -82,6 +89,7 @@ export function ChoiceCards<T extends string>({
                 name={name}
                 value={option.value}
                 checked={selected}
+                required={required}
                 onChange={() => onChange(option.value)}
                 className="sr-only"
               />

@@ -46,11 +46,13 @@ export function ReplyForm({ claim }: { claim: ClaimDetail }) {
         <FormField
           htmlFor="reply-answer"
           label="Your answer"
+          required
           hint="Answer in your own words. If they asked for a document, tell us when you can send it."
           error={error}
         >
           <Textarea
             id="reply-answer"
+            aria-required="true"
             rows={5}
             maxLength={MAX_ANSWER}
             value={answer}
