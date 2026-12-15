@@ -7,7 +7,7 @@ import { createPool } from '../src/db.js';
 
 const url = process.env.DATABASE_URL;
 const db = url ? createPool(url) : null;
-const app = db ? buildApp({ db, allowUsernameHeader: true }) : null;
+const app = db ? buildApp({ allowUsernameHeader: true, db }) : null;
 const asSam = { 'x-username': 'sam' };
 const asOfficer = { 'x-username': 'officer1' };
 const created = [];
@@ -77,6 +77,22 @@ test('officer queue lists HIGH priority before LOW', { skip: !db }, async () => 
   const ids = res.json().map((x) => String(x.id));
   assert.ok(ids.indexOf(String(high.id)) < ids.indexOf(String(low.id)));
 });
+test('officers cannot withdraw a claim (only the customer can) and withdrawn claims leave the queue', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  assert.equal((await officerPost(`/claims/${c.id}/assign`)).statusCode, 200);
+
+  const byOfficer = await officerPost(`/claims/${c.id}/transition`, { to: 'WITHDRAWN', reason: 'x' });
+  assert.equal(byOfficer.statusCode, 400);
+
+  const byCustomer = await app.inject({ method: 'DELETE', url: `/claims/${c.id}`, headers: asSam, payload: { reason: 'Settled.' } });
+  assert.equal(byCustomer.statusCode, 200);
+
+  const queue = (await app.inject({ method: 'GET', url: '/claims', headers: asOfficer })).json();
+  assert.ok(!queue.some((x) => x.id === c.id), 'withdrawn claim is not in the default queue');
+  const withdrawn = (await app.inject({ method: 'GET', url: '/claims?status=WITHDRAWN', headers: asOfficer })).json();
+  assert.ok(withdrawn.some((x) => x.id === c.id), 'but can be found with ?status=WITHDRAWN');
+});
+
 test('officers can read their own details and the users list; customers cannot list users', { skip: !db }, async () => {
   const me = await app.inject({ method: 'GET', url: '/me', headers: asOfficer });
   assert.equal(me.statusCode, 200);

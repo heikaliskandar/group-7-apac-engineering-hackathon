@@ -133,8 +133,7 @@ test('request info flow: every change is in history, officer cannot skip the cus
   assert.equal(db.state.claims[0].status, 'INFO_REQUESTED');
 
   assert.equal((await post('/claims/1/transition', { to: 'APPROVED', reason: 'ok' })).statusCode, 409);
-  // IN_REVIEW isn't a status an officer can pick (assign or the customer's reply sets it).
-  assert.equal((await post('/claims/1/transition', { to: 'IN_REVIEW', reason: 'ok' })).statusCode, 400);
+  assert.equal((await post('/claims/1/transition', { to: 'IN_REVIEW', reason: 'ok' })).statusCode, 409);
 
   assert.equal(db.state.history.length, 2);
   assert.equal(db.state.history[1].reason, 'Send a photo of the damage');

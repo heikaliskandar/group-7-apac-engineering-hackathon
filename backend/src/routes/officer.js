@@ -23,9 +23,9 @@ const transitionBody = {
   type: 'object',
   required: ['to'],
   properties: {
-    // Only these: IN_REVIEW comes from assign or the customer's reply, and only the
-    // customer can withdraw (DELETE /claims/:id).
-    to: { type: 'string', enum: [STATUS.INFO_REQUESTED, STATUS.APPROVED, STATUS.REJECTED] },
+    // WITHDRAWN is left out on purpose: only the customer can withdraw (DELETE /claims/:id).
+    // IN_REVIEW is listed so moveClaim can explain (409) that it comes from assign or the reply.
+    to: { type: 'string', enum: [STATUS.IN_REVIEW, STATUS.INFO_REQUESTED, STATUS.APPROVED, STATUS.REJECTED] },
     reason: { type: 'string', maxLength: 5000 },
   },
 };
@@ -77,7 +77,8 @@ export default async function officerRoutes(app, { db }) {
     const status = request.query.status || null;
     const { rows } = await db.query(
       `SELECT * FROM claims
-       WHERE ($1::text IS NULL OR status = $1)
+       -- Withdrawn claims are closed by the customer: hidden unless asked for explicitly
+       WHERE ($1::text IS NULL AND status <> 'WITHDRAWN') OR status = $1
        ORDER BY (priority = 'HIGH') DESC, created_at ASC, id ASC`,
       [status],
     );

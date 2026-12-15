@@ -14,7 +14,7 @@ npm run dev                   # http://localhost:8000, restarts when you save
 ## Tests
 ```bash
 npm test          # unit + API tests, no database needed (this is what CI runs)
-npm run test:db   # also runs the full claimant flow against your local Postgres
+npm run test:db   # also runs the full customer + officer flows against your local Postgres (one file at a time)
 ```
 
 ## Signing in (sessions)
@@ -42,7 +42,7 @@ Authorization: Bearer <token>
 ### Customer (claimant): `src/routes/customer.js`
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/me` | Signed-in customer's personal details, **used to pre-fill the claim form** |
+| GET | `/me` | Signed-in user's personal details, **used to pre-fill the claim form** (officers get theirs too) |
 | GET | `/me/claims` | Their own claims, newest first |
 | POST | `/claims` | Submit a claim. Returns 201 with the claim, including its `priority` |
 | PATCH | `/claims/:id` | **Edit** the claim: send only the fields to change (same rules as submit). **Only while `SUBMITTED`**, otherwise 409. The priority is recalculated, the AI summary is rewritten, and the edit appears in the tracker |
@@ -145,15 +145,21 @@ curl -X POST localhost:8000/claims/3/photos -H "Authorization: Bearer $TOKEN" -F
 |---|---|---|
 | GET | `/claims/:id` | Claim with `photoUrls[]`, `history[]` and `replies[]`. A customer only sees their own claims (404 otherwise); an officer sees any claim |
 
-### Officer: to do (officer teammate)
-Create `src/routes/officer.js` and register it in `src/app.js`. Use these helpers:
-- `requireUser(db, 'OFFICER')` from `src/auth.js`
-- `canTransition()` from `src/status.js`
-- `withTransaction()` from `src/db.js`, so every status change and its `status_history` row are saved together
+### Officer: `src/routes/officer.js`
+Sign in as an officer (`officer1` or `officer2`) and send the session token. Customers get 403.
 
-**Status flow now includes `WITHDRAWN`:** the customer can withdraw from `SUBMITTED`, `IN_REVIEW` or `INFO_REQUESTED`. It's final.
-- Only the customer can choose `WITHDRAWN`, so don't offer it in the officer transition endpoint. Officers approve or reject instead.
-- Leave `WITHDRAWN` claims out of the queue. The claim's history shows who withdrew it and the reason, and the officer should be able to see that.
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/claims?sort=urgency&status=` | The queue: HIGH priority first, then oldest first. `status` is optional. **`WITHDRAWN` claims are hidden** unless you ask for `?status=WITHDRAWN` |
+| GET | `/claims/:id` | The full claim with `history[]` (shared endpoint, above) |
+| POST | `/claims/:id/assign` | `SUBMITTED → IN_REVIEW`, and assigns the calling officer |
+| POST | `/claims/:id/transition` | `{ "to": "INFO_REQUESTED" \| "APPROVED" \| "REJECTED", "reason": "..." }`. The reason is required. **Only the assigned officer** can do this (403 otherwise) |
+| GET | `/users` | Everyone in the system, for the officers' users page |
+| GET | `/me` | Also works for officers: their own details (shared with the customer endpoint) |
+
+- Impossible moves return 409. `IN_REVIEW` can only be set by assign or by the customer's reply.
+- **Officers can't choose `WITHDRAWN`** (400). Only the customer can withdraw, from `SUBMITTED`, `IN_REVIEW` or `INFO_REQUESTED`. The history shows who withdrew it and why.
+- The status update and its history row are saved in one transaction.
 
 ## AI summary (bonus)
 When a customer submits a claim, Claude writes a 1-2 sentence summary for the officer, saved in `aiSummary`. The code is in `src/ai-summary.js`.
@@ -176,19 +182,3 @@ Every error is JSON: `{ "error": "message" }`.
 | 403 | Wrong role |
 | 404 | Not found, or not your claim |
 | 409 | Status change not allowed |
-
-## Officer API (claims officer): `src/routes/officer.js`
-
-Sign in as an officer (e.g. `officer1` / `password`) and send the token like any other request. Customers get 403.
-
-| Method | Path | What it does |
-|---|---|---|
-| GET | `/claims?status=` | The queue: HIGH priority first, then oldest first. `status` is optional |
-| GET | `/claims/:id` | Full claim with `history[]` |
-| POST | `/claims/:id/assign` | `SUBMITTED → IN_REVIEW`, and the calling officer takes it on |
-| POST | `/claims/:id/transition` | `{ "to": "INFO_REQUESTED" \| "APPROVED" \| "REJECTED", "reason": "..." }`. Reason required (400). **Only the assigned officer** (403 otherwise) |
-| GET | `/users` | Everyone in the system, for the users page |
-| GET | `/me` | Also works for officers: their own details |
-
-- Impossible moves return 409. Any other `to` (such as `IN_REVIEW` or `WITHDRAWN`) returns 400: `IN_REVIEW` comes from assign or the customer's reply, and only the customer can withdraw.
-- The status update and its history row are saved in one transaction.
