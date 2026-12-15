@@ -8,6 +8,7 @@ import { FileUpload } from "@/components/claims/file-upload";
 import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { fieldDescribedBy, FormField } from "@/components/ui/form-field";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useNow } from "@/hooks/use-now";
@@ -97,7 +98,7 @@ export function WizardScreen({
   const documents = useWatch({ control, name: "documents" }) ?? [];
 
   /** Focusable title, so focus lands here when the screen changes. Visually it's the question. */
-  const title = (text: string, hint?: string) => (
+  const title = (text: string, hint?: string, { required = false } = {}) => (
     <div className="flex flex-col gap-1.5">
       {"question" in screen && (
         <p className="text-muted">
@@ -110,6 +111,7 @@ export function WizardScreen({
         className={cn(LEGEND_CLASS, "focus-visible:outline-offset-4")}
       >
         {text}
+        {required && <RequiredMark />}
       </h2>
       {hint && <p className="text-muted">{hint}</p>}
     </div>
@@ -119,7 +121,9 @@ export function WizardScreen({
     case "type":
       return (
         <>
-          {title("What happened?", "Choose the closest match. You can explain more later.")}
+          {title("What happened?", "Choose the closest match. You can explain more later.", {
+            required: true,
+          })}
           <Controller
             control={control}
             name="incidentType"
@@ -128,6 +132,7 @@ export function WizardScreen({
                 name={field.name}
                 legend="Type of incident"
                 legendClassName="sr-only"
+                required
                 columns={2}
                 options={INCIDENT_TYPES.map((option) => ({
                   value: option.value,
@@ -152,9 +157,15 @@ export function WizardScreen({
         <>
           {title("When and where did it happen?", "Your best guess is fine if you're not sure.")}
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField htmlFor="incidentDate" label="Date" error={errors.incidentDate?.message}>
+            <FormField
+              htmlFor="incidentDate"
+              label="Date"
+              required
+              error={errors.incidentDate?.message}
+            >
               <Input
                 id="incidentDate"
+                aria-required="true"
                 type="date"
                 max={now ? todayIso(now) : undefined}
                 aria-invalid={Boolean(errors.incidentDate)}
@@ -179,11 +190,13 @@ export function WizardScreen({
           <FormField
             htmlFor="location"
             label="Where"
+            required
             hint="A street, area or car park, like “Mid Valley car park, level 2”."
             error={errors.location?.message}
           >
             <Input
               id="location"
+              aria-required="true"
               autoComplete="off"
               aria-invalid={Boolean(errors.location)}
               aria-describedby={fieldDescribedBy("location", {
@@ -207,7 +220,7 @@ export function WizardScreen({
           : "Choose “No” if it was towed, won't start, or has a warning light on.";
       return (
         <>
-          {title(question, hint)}
+          {title(question, hint, { required: true })}
           <Controller
             control={control}
             name={name}
@@ -216,6 +229,7 @@ export function WizardScreen({
                 name={field.name}
                 legend={question}
                 legendClassName="sr-only"
+                required
                 columns={2}
                 options={YES_NO}
                 value={toYesNo(field.value)}
@@ -237,6 +251,7 @@ export function WizardScreen({
           {title(
             "How bad does the damage look?",
             "Don't worry about getting it exactly right. An officer will check.",
+            { required: true },
           )}
           <Controller
             control={control}
@@ -246,6 +261,7 @@ export function WizardScreen({
                 name={field.name}
                 legend="How bad does the damage look?"
                 legendClassName="sr-only"
+                required
                 options={SEVERITY_OPTIONS}
                 value={field.value}
                 onChange={(value) => {
@@ -269,6 +285,7 @@ export function WizardScreen({
           <FormField
             htmlFor="description"
             label="What happened, in your own words"
+            required
             labelAction={
               <span
                 className={cn(descriptionLength > DESCRIPTION_MAX ? "text-danger" : "text-muted")}
@@ -280,6 +297,7 @@ export function WizardScreen({
           >
             <Textarea
               id="description"
+              aria-required="true"
               rows={6}
               aria-invalid={Boolean(errors.description)}
               aria-describedby={fieldDescribedBy("description", { error: errors.description })}
@@ -293,7 +311,7 @@ export function WizardScreen({
       return (
         <>
           {title(
-            "Add photos and documents",
+            "Add photos and documents (optional)",
             "Optional, but it helps us decide faster: photos of the damage, a police report or a repair quote.",
           )}
           <FileUpload

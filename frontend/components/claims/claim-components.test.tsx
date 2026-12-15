@@ -100,7 +100,7 @@ describe("FileUpload", () => {
 
     expect(screen.getByText(/up to 5 MB each/)).toBeInTheDocument();
     const file = new File(["x"], "dent.jpg", { type: "image/jpeg" });
-    await userEvent.upload(screen.getByLabelText("Choose files"), file);
+    await userEvent.upload(screen.getByLabelText(/^Choose\ files\*?$/), file);
 
     expect(await screen.findByRole("progressbar", { name: "Uploading dent.jpg" })).toHaveAttribute(
       "aria-valuenow",
@@ -125,7 +125,7 @@ describe("FileUpload", () => {
 
   it("explains why a file can't be added", async () => {
     render(<FileUpload files={[]} upload={vi.fn()} onAdd={vi.fn()} onRemove={vi.fn()} />);
-    const input = screen.getByLabelText("Choose files");
+    const input = screen.getByLabelText(/^Choose\ files\*?$/);
     await userEvent.upload(
       input,
       new File(["x"], "virus.exe", { type: "application/x-msdownload" }),
@@ -160,7 +160,7 @@ describe("DecisionPanel", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await userEvent.type(
-      screen.getByLabelText("Reason for rejecting"),
+      screen.getByLabelText(/^Reason\ for\ rejecting\*?$/),
       "Not covered by your policy.",
     );
     await userEvent.click(screen.getByRole("button", { name: "Review decision" }));

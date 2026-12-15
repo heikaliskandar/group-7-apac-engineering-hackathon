@@ -8,6 +8,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { fieldDescribedBy, FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
+import { RequiredNote } from "@/components/ui/required-mark";
 import { Textarea } from "@/components/ui/textarea";
 import { useClaimAction } from "@/hooks/use-claims";
 import { errorMessage } from "@/lib/api";
@@ -154,6 +155,7 @@ export function DecisionPanel({
 
       {decisions.length > 0 && (
         <form onSubmit={review} noValidate className="flex flex-col gap-5">
+          <RequiredNote />
           <ChoiceCards
             name="decision"
             legend="What do you decide?"
@@ -166,17 +168,20 @@ export function DecisionPanel({
             value={decision}
             onChange={setDecision}
             error={decisionError}
+            required
           />
 
           {config && (
             <FormField
               htmlFor="decision-reason"
               label={config.reasonLabel}
+              required
               hint={config.reasonHint}
               error={reasonError}
             >
               <Textarea
                 id="decision-reason"
+                aria-required="true"
                 rows={4}
                 maxLength={MAX_REASON}
                 value={reason}

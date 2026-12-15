@@ -32,10 +32,10 @@ describe("NewClaimWizard", () => {
     expect(await screen.findByText(/Step 2 of 5:/)).toBeInTheDocument();
     await next();
     expect(await screen.findByText("Please add the date of the incident.")).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Date"), "2026-12-01");
+    await userEvent.type(screen.getByLabelText(/^Date\*?$/), "2026-12-01");
     expect(screen.queryByText("Please add the date of the incident.")).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Time (optional)"), "09:30");
-    await userEvent.type(screen.getByLabelText("Where"), "Pavilion KL car park");
+    await userEvent.type(screen.getByLabelText(/^Time\ \(optional\)\*?$/), "09:30");
+    await userEvent.type(screen.getByLabelText(/^Where\*?$/), "Pavilion KL car park");
     await next();
 
     expect(await screen.findByText("Question 1 of 4")).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("NewClaimWizard", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /Moderate/ }));
     await next();
     await userEvent.type(
-      await screen.findByLabelText("What happened, in your own words"),
+      await screen.findByLabelText(/^What\ happened,\ in\ your\ own\ words\*?$/),
       "A car reversed into my front bumper and drove off.",
     );
     await next();

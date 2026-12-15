@@ -75,9 +75,10 @@ export function SignInForm() {
         </p>
       )}
 
-      <FormField htmlFor="username" label="Username" error={errors.username?.message}>
+      <FormField htmlFor="username" label="Username" required error={errors.username?.message}>
         <Input
           id="username"
+          aria-required="true"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -90,6 +91,7 @@ export function SignInForm() {
       <FormField
         htmlFor="password"
         label="Password"
+        required
         error={errors.password?.message}
         hint={capsLockOn ? "Caps Lock is on." : undefined}
         labelAction={
@@ -104,6 +106,7 @@ export function SignInForm() {
       >
         <Input
           id="password"
+          aria-required="true"
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
           aria-invalid={Boolean(errors.password)}

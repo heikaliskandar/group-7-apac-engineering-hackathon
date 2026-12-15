@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { fieldDescribedBy, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { RequiredNote } from "@/components/ui/required-mark";
 import { errorMessage } from "@/lib/api";
 import {
   PREFERRED_CONTACT_LABELS,
@@ -68,9 +69,11 @@ export function ProfileForm({ profile, onSave }: ProfileFormProps) {
 
   return (
     <form onSubmit={handleSubmit(save)} noValidate className="flex flex-col gap-5">
-      <FormField htmlFor="profile-name" label="Full name" error={errors.fullName?.message}>
+      <RequiredNote />
+      <FormField htmlFor="profile-name" label="Full name" required error={errors.fullName?.message}>
         <Input
           id="profile-name"
+          aria-required="true"
           autoComplete="name"
           aria-invalid={Boolean(errors.fullName)}
           aria-describedby={fieldDescribedBy("profile-name", { error: errors.fullName })}
@@ -78,9 +81,15 @@ export function ProfileForm({ profile, onSave }: ProfileFormProps) {
         />
       </FormField>
 
-      <FormField htmlFor="profile-email" label="Email address" error={errors.email?.message}>
+      <FormField
+        htmlFor="profile-email"
+        label="Email address"
+        required
+        error={errors.email?.message}
+      >
         <Input
           id="profile-email"
+          aria-required="true"
           type="email"
           autoComplete="email"
           aria-invalid={Boolean(errors.email)}
@@ -91,7 +100,7 @@ export function ProfileForm({ profile, onSave }: ProfileFormProps) {
 
       <FormField
         htmlFor="profile-phone"
-        label="Phone number"
+        label="Phone number (optional)"
         hint="Include the country code, like +60."
         error={errors.phone?.message}
       >
@@ -112,7 +121,7 @@ export function ProfileForm({ profile, onSave }: ProfileFormProps) {
           render={({ field }) => (
             <ChoiceCards
               name={field.name}
-              legend="How should we contact you about claims?"
+              legend="How should we contact you about claims? (optional)"
               columns={3}
               options={CONTACT_OPTIONS}
               value={field.value}
