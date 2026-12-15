@@ -7,7 +7,7 @@ import { createPool } from '../src/db.js';
 
 const url = process.env.DATABASE_URL;
 const db = url ? createPool(url) : null;
-const app = db ? buildApp({ db }) : null;
+const app = db ? buildApp({ allowUsernameHeader: true, db }) : null;
 const asSam = { 'x-username': 'sam' };
 const created = [];
 
@@ -129,7 +129,7 @@ test("a customer cannot track someone else's claim (404), and officers can't use
 
 test('a new claim gets its summary written in the background', { skip: !db }, async () => {
   const { buildApp: build } = await import('../src/app.js');
-  const appWithAi = build({ db, summarize: async () => ({ summary: 'Test summary', source: 'AI' }) });
+  const appWithAi = build({ allowUsernameHeader: true, db, summarize: async () => ({ summary: 'Test summary', source: 'AI' }) });
   const res = await appWithAi.inject({
     method: 'POST', url: '/claims', headers: asSam,
     payload: claim({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' }),
@@ -184,4 +184,96 @@ test('notifications: only officer actions on my claims, with unread count and ma
   } finally {
     await db.query(`UPDATE users SET notifications_read_at = $1 WHERE username = 'sam'`, [before]);
   }
+});
+
+// ---------------- Sessions (real login) ----------------
+async function login(username, password = 'password') {
+  return app.inject({ method: 'POST', url: '/auth/login', payload: { username, password } });
+}
+
+test('sign in, use the token, sign out: the token stops working', { skip: !db }, async () => {
+  const res = await login('sam');
+  assert.equal(res.statusCode, 200, res.body);
+  const { token, user, expiresAt } = res.json();
+  assert.equal(user.role, 'CUSTOMER');
+  assert.ok(new Date(expiresAt) > new Date());
+  const auth = { authorization: `Bearer ${token}` };
+
+  assert.equal((await app.inject({ method: 'GET', url: '/me', headers: auth })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'GET', url: '/auth/session', headers: auth })).json().user.username, 'sam');
+
+  // Only the hash is stored
+  const stored = await db.query('SELECT token_hash FROM sessions WHERE token_hash = $1', [token]);
+  assert.equal(stored.rows.length, 0, 'the raw token must never be stored');
+
+  assert.equal((await app.inject({ method: 'POST', url: '/auth/logout', headers: auth })).statusCode, 204);
+  assert.equal((await app.inject({ method: 'GET', url: '/me', headers: auth })).statusCode, 401);
+});
+
+test('wrong password and unknown user give the same 401 message', { skip: !db }, async () => {
+  const wrong = await login('sam', 'nope');
+  const unknown = await login('nobody');
+  assert.equal(wrong.statusCode, 401);
+  assert.equal(unknown.statusCode, 401);
+  assert.equal(wrong.json().error, unknown.json().error);
+});
+
+test('an expired session is rejected', { skip: !db }, async () => {
+  const { token } = (await login('sam')).json();
+  const { hashToken } = await import('../src/auth.js');
+  await db.query(`UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE token_hash = $1`, [hashToken(token)]);
+  const res = await app.inject({ method: 'GET', url: '/me', headers: { authorization: `Bearer ${token}` } });
+  assert.equal(res.statusCode, 401);
+  assert.match(res.json().error, /expired/);
+});
+
+test('an officer can sign in but cannot use customer endpoints', { skip: !db }, async () => {
+  const { token, user } = (await login('officer1')).json();
+  assert.equal(user.role, 'OFFICER');
+  const res = await app.inject({ method: 'GET', url: '/me/claims', headers: { authorization: `Bearer ${token}` } });
+  assert.equal(res.statusCode, 403);
+  await app.inject({ method: 'POST', url: '/auth/logout', headers: { authorization: `Bearer ${token}` } });
+});
+
+// ---------------- Edit and withdraw ----------------
+test('editing a submitted claim updates it, recalculates priority, and shows in the tracker', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  assert.equal(c.priority, 'LOW');
+
+  const res = await app.inject({
+    method: 'PATCH', url: `/claims/${c.id}`, headers: asSam,
+    payload: { carDrivable: false, location: '  Level 3, Mid Valley  ' },
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.equal(res.json().priority, 'HIGH', 'car cannot be driven -> HIGH');
+  assert.equal(res.json().location, 'Level 3, Mid Valley', 'text is trimmed');
+
+  const tr = (await app.inject({ method: 'GET', url: `/claims/${c.id}/tracking`, headers: asSam })).json();
+  assert.equal(tr.timeline[0].title, 'You updated your claim');
+  assert.match(tr.timeline[0].description, /location/);
+});
+
+test('withdrawing keeps the claim as WITHDRAWN with history; then nothing else can change', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+
+  const res = await app.inject({ method: 'DELETE', url: `/claims/${c.id}`, headers: asSam, payload: { reason: 'Sorted it out with the other driver.' } });
+  assert.equal(res.statusCode, 200, res.body);
+  const w = res.json();
+  assert.equal(w.status, 'WITHDRAWN');
+  assert.equal(w.history.at(-1).toStatus, 'WITHDRAWN');
+  assert.equal(w.history.at(-1).reason, 'Sorted it out with the other driver.');
+
+  // Still exists
+  assert.equal((await app.inject({ method: 'GET', url: `/claims/${c.id}`, headers: asSam })).statusCode, 200);
+
+  // Final: no edit, no second withdraw, no photos
+  assert.equal((await app.inject({ method: 'PATCH', url: `/claims/${c.id}`, headers: asSam, payload: { location: 'X' } })).statusCode, 409);
+  assert.equal((await app.inject({ method: 'DELETE', url: `/claims/${c.id}`, headers: asSam })).statusCode, 409);
+  const fd = new FormData();
+  fd.append('photos', new Blob([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), 'a.png');
+  assert.equal((await app.inject({ method: 'POST', url: `/claims/${c.id}/photos`, headers: asSam, payload: fd })).statusCode, 409);
+
+  const tr = (await app.inject({ method: 'GET', url: `/claims/${c.id}/tracking`, headers: asSam })).json();
+  assert.equal(tr.steps[2].label, 'Withdrawn');
+  assert.equal(tr.now.title, 'You withdrew this claim');
 });

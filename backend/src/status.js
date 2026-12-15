@@ -5,16 +5,23 @@ export const STATUS = {
   INFO_REQUESTED: 'INFO_REQUESTED',
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN', // the customer withdrew it before an officer picked it up
 };
 
 const ALLOWED = {
-  SUBMITTED: ['IN_REVIEW'],
+  SUBMITTED: ['IN_REVIEW', 'WITHDRAWN'],
   IN_REVIEW: ['INFO_REQUESTED', 'APPROVED', 'REJECTED'],
   INFO_REQUESTED: ['IN_REVIEW'],
   APPROVED: [],
   REJECTED: [],
+  WITHDRAWN: [],
 };
 
 export function canTransition(from, to) {
   return (ALLOWED[from] ?? []).includes(to);
+}
+
+// Final statuses: nothing can change any more.
+export function isFinal(status) {
+  return (ALLOWED[status] ?? []).length === 0;
 }

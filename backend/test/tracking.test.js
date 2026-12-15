@@ -79,3 +79,26 @@ test('full story: timeline is newest first, includes replies and photos, the sta
   assert.equal(tr.now.question, undefined);
   assert.equal(tr.steps[1].at, t(5), 'step time is the FIRST time it was reached');
 });
+
+test('withdrawn before review: review step is skipped, decision says Withdrawn', () => {
+  const tr = buildTracking({
+    claim: { id: 1, status: 'WITHDRAWN', priority: 'LOW' },
+    history: [h(null, 'SUBMITTED', 0), h('SUBMITTED', 'WITHDRAWN', 5, { reason: 'Settled privately.' })],
+    replies: [], photos: [],
+  });
+  assert.deepEqual(states(tr), ['done', 'skipped', 'done']);
+  assert.equal(tr.steps[2].label, 'Withdrawn');
+  assert.equal(tr.timeline[0].title, 'Claim withdrawn');
+  assert.equal(tr.timeline[0].description, 'Settled privately.');
+});
+
+test('edits show in the timeline with friendly field names', () => {
+  const tr = buildTracking({
+    claim: { id: 1, status: 'SUBMITTED', priority: 'HIGH' },
+    history: [h(null, 'SUBMITTED', 0)],
+    replies: [], photos: [],
+    edits: [{ id: 1, created_at: t(3), changed_fields: ['description', 'car_drivable'] }],
+  });
+  assert.equal(tr.timeline[0].title, 'You updated your claim');
+  assert.equal(tr.timeline[0].description, 'Changed: description, car can be driven');
+});
