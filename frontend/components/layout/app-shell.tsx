@@ -140,34 +140,38 @@ function ShellLayout({
       )}
 
       <div className="min-w-0 p-3 lg:ml-74 lg:py-5 lg:pr-5 lg:pl-0">
-        <header className="sticky top-3 z-10 mb-4 flex h-14 items-center gap-1 rounded-card bg-surface/90 px-2 shadow-card backdrop-blur-md lg:top-5 lg:mb-5">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Open menu"
-            aria-expanded={menuOpen}
-            className="lg:hidden"
-            onClick={() => setMenuOpen(true)}
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </Button>
-          <Logo variant="onLight" className="ml-1 text-lg text-heading lg:hidden" />
-          <span className="flex-1" />
-          <ThemeToggle />
-          {user && (
-            <Link
-              href={ROUTES.profile}
-              aria-label={`Your profile: ${user.fullName}`}
-              className="flex min-h-11 items-center gap-2.5 rounded-control py-1 pr-2 pl-1 hover:bg-surface-2"
+        {/* Sticky band in the page colour: covers the gap above the bar, so content never shows
+            above or through it while scrolling. */}
+        <div className="sticky top-0 z-10 -mt-3 bg-page pt-3 pb-4 lg:-mt-5 lg:pt-5 lg:pb-5">
+          <header className="flex h-14 items-center gap-1 rounded-card bg-surface px-2 shadow-card">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              className="lg:hidden"
+              onClick={() => setMenuOpen(true)}
             >
-              <Avatar name={user.fullName} />
-              <span className="hidden flex-col leading-tight sm:flex">
-                <strong className="text-sm">{user.fullName}</strong>
-                <span className="text-sm text-muted">{ROLE_LABELS[user.role]}</span>
-              </span>
-            </Link>
-          )}
-        </header>
+              <Menu className="size-5" aria-hidden="true" />
+            </Button>
+            <Logo variant="onLight" className="ml-1 text-lg text-heading lg:hidden" />
+            <span className="flex-1" />
+            <ThemeToggle />
+            {user && (
+              <Link
+                href={ROUTES.profile}
+                aria-label={`Your profile: ${user.fullName}`}
+                className="flex min-h-11 items-center gap-2.5 rounded-control py-1 pr-2 pl-1 hover:bg-surface-2"
+              >
+                <Avatar name={user.fullName} />
+                <span className="hidden flex-col leading-tight sm:flex">
+                  <strong className="text-sm">{user.fullName}</strong>
+                  <span className="text-sm text-muted">{ROLE_LABELS[user.role]}</span>
+                </span>
+              </Link>
+            )}
+          </header>
+        </div>
 
         <main id="main" tabIndex={-1} className="px-0 pb-10 lg:px-4">
           {children}
