@@ -32,6 +32,8 @@ Customers and claims officers. **Customer personal details are stored here, so t
 | id, username | `username` matches the demo accounts (`sam`, `officer1`) |
 | role | `CUSTOMER` or `OFFICER` |
 | full_name, email, phone, address | personal details |
+| password_hash | bcrypt hash (pgcrypto). Every demo account uses the password `password` |
+| notifications_read_at | when the customer last opened their notifications |
 | policy_number, vehicle_plate, vehicle_model | customers only |
 
 ### `claims`
@@ -45,8 +47,9 @@ Customers and claims officers. **Customer personal details are stored here, so t
 | car_drivable | boolean. *Can your car still be driven?* |
 | damage_severity | `MINOR` · `MODERATE` · `MAJOR`. *How bad is the damage?* |
 | priority | `HIGH` or `LOW`. **Set automatically by the database. Don't insert or update it.** See [Priority rule](#priority-rule) |
-| status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` |
-| ai_summary | bonus: AI summary of the description |
+| status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` · `WITHDRAWN` (the customer withdrew it before a decision) |
+| ai_summary | bonus: 1-2 sentence summary for the officer, written in the background after submit |
+| ai_summary_source | `AI` (written by Claude) or `FALLBACK` (rule-based, when Claude isn't available) |
 | assigned_officer_id | → `users.id`, set when an officer takes the claim on |
 | created_at, updated_at | |
 
@@ -80,6 +83,12 @@ Append-only audit log, one row for **every** status change.
 | from_status, to_status | `from_status` is NULL for the first `SUBMITTED` row |
 | actor_id, actor_role | who made the change |
 | reason | required by the contract for approve, reject and request info |
+
+### `claim_edits`
+One row per customer edit (only allowed while `SUBMITTED`): `claim_id`, `author_id`, `changed_fields` (column names). Shown in the tracker.
+
+### `sessions`
+Sign-in sessions: `token_hash` (SHA-256 of the token; the token itself is never stored), `user_id`, `expires_at`.
 
 ### `claim_replies`
 The customer's answers to "Can you send us more information?": `claim_id`, `author_id`, `message`.

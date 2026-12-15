@@ -11,6 +11,14 @@ export const SITE = {
 /** Every route in the app, so links never hard-code paths. */
 export const ROUTES = {
   home: "/",
+  // Customer
+  myClaims: "/claims",
   newClaim: "/claims/new",
+  claim: (id: string) => `/claims/${id}`,
+  // Claims officer
   officerQueue: "/officer",
+  officerClaim: (id: string) => `/officer/claims/${id}`,
+  users: "/officer/users",
+  // Both roles
+  profile: "/profile",
 } as const;

@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, type KeyboardEvent } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
+import { fieldDescribedBy, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { DEMO_PASSWORD, HOME_FOR_ROLE } from "@/lib/auth/demo-accounts";
 import { signIn, signInSchema, type SignInValues } from "@/lib/auth/sign-in";
@@ -13,6 +14,7 @@ import { DemoAccountsHint } from "./demo-accounts-hint";
 
 export function SignInForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -40,6 +42,8 @@ export function SignInForm() {
       setFocus("password");
       return;
     }
+    // Drop anything cached for a previous user in this tab.
+    queryClient.clear();
     router.push(HOME_FOR_ROLE[result.role]);
   }
 
@@ -55,11 +59,6 @@ export function SignInForm() {
   }
 
   const passwordField = register("password");
-  const passwordMessageId = errors.password
-    ? "password-error"
-    : capsLockOn
-      ? "password-caps"
-      : undefined;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
@@ -76,19 +75,15 @@ export function SignInForm() {
         </p>
       )}
 
-      <FormField
-        htmlFor="username"
-        label="Username"
-        error={errors.username?.message}
-        messageId="username-error"
-      >
+      <FormField htmlFor="username" label="Username" required error={errors.username?.message}>
         <Input
           id="username"
+          aria-required="true"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
           aria-invalid={Boolean(errors.username)}
-          aria-describedby={errors.username ? "username-error" : undefined}
+          aria-describedby={fieldDescribedBy("username", { error: errors.username })}
           {...register("username")}
         />
       </FormField>
@@ -96,9 +91,9 @@ export function SignInForm() {
       <FormField
         htmlFor="password"
         label="Password"
+        required
         error={errors.password?.message}
         hint={capsLockOn ? "Caps Lock is on." : undefined}
-        messageId={passwordMessageId}
         labelAction={
           <button
             type="button"
@@ -111,10 +106,14 @@ export function SignInForm() {
       >
         <Input
           id="password"
+          aria-required="true"
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
           aria-invalid={Boolean(errors.password)}
-          aria-describedby={passwordMessageId}
+          aria-describedby={fieldDescribedBy("password", {
+            hint: capsLockOn,
+            error: errors.password,
+          })}
           onKeyDown={updateCapsLock}
           onKeyUp={updateCapsLock}
           {...passwordField}

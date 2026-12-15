@@ -88,7 +88,7 @@ const OFFICER = { 'x-username': 'officer1' };
 
 async function setup(t, options) {
   const db = makeFakeDb(options);
-  const app = buildApp({ db });
+  const app = buildApp({ db, allowUsernameHeader: true });
   t.after(() => app.close());
   const post = (url, payload, headers = OFFICER) => app.inject({ method: 'POST', url, headers, payload });
   return { db, app, post };

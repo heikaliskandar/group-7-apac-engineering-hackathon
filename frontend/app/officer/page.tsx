@@ -1,13 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { ClaimsQueue } from "@/components/officer/claims-queue";
 
 export const metadata: Metadata = { title: "Claims queue" };
 
-export default function OfficerQueuePage() {
-  return (
-    <ComingSoon
-      title="Claims queue"
-      description="The officer queue, sorted by urgency, is coming next."
-    />
-  );
+export default function ClaimsQueuePage() {
+  return <ClaimsQueue />;
 }
