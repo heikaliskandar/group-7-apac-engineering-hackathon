@@ -11,6 +11,7 @@ import { ApiError } from "../api-error";
 import type { Api } from "../types";
 import { nextId, readDb, writeDb, type MockDb } from "./mock-db";
 import { DEMO_PASSWORD } from "@/lib/auth/demo-accounts";
+import { notificationsFor } from "@/lib/notifications/messages";
 import { findMockUser } from "./mock-users";
 import { readAsStoredUrl } from "./mock-upload";
 
@@ -195,6 +196,33 @@ export const mockApi: Api = {
     currentUser(readDb());
     const url = await readAsStoredUrl(file, options);
     return { url, name: file.name, size: file.size, type: file.type };
+  },
+
+  async getNotifications() {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    const items = notificationsFor(
+      db.claims.filter((claim) => claim.customerId === user.id),
+      db.notificationsReadAt?.[user.id] ?? null,
+    );
+    return { unreadCount: items.filter((item) => !item.read).length, items: items.slice(0, 20) };
+  },
+
+  async markNotificationsRead(upTo) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    // Like the backend: never move the mark backwards, and never past now.
+    const now = new Date().toISOString();
+    const target = upTo && upTo < now ? upTo : now;
+    const current = db.notificationsReadAt?.[user.id];
+    db.notificationsReadAt = {
+      ...db.notificationsReadAt,
+      [user.id]: current && current > target ? current : target,
+    };
+    writeDb(db);
+    return { unreadCount: (await this.getNotifications()).unreadCount };
   },
 
   async listUsers() {

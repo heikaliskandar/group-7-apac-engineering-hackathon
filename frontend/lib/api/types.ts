@@ -1,6 +1,7 @@
 import type { Claim, ClaimDetail, ClaimStatus } from "@/lib/claims/types";
 import type { UploadedFile } from "@/lib/claims/documents";
 import type { CreateClaimInput } from "@/lib/claims/new-claim-schema";
+import type { NotificationFeed } from "@/lib/notifications/types";
 import type { Profile, ProfileUpdate, Role } from "@/lib/users/types";
 
 /** Enough about a person to start a session and draw the layout. */
@@ -74,6 +75,14 @@ export interface Api {
 
   /** Checks a photo and keeps it for createClaim, which sends it to POST /claims/:id/photos. */
   uploadFile(file: File, options?: UploadOptions): Promise<UploadedFile>;
+
+  /** GET /me/notifications (customers): officer actions on their claims, newest first. */
+  getNotifications(): Promise<NotificationFeed>;
+  /**
+   * POST /me/notifications/read: everything up to `upTo` (the newest item the person saw)
+   * counts as read; without it, everything up to now. Returns the new unread count.
+   */
+  markNotificationsRead(upTo?: string): Promise<{ unreadCount: number }>;
 
   /** Not built yet (users list, for officers). */
   listUsers(): Promise<Profile[]>;

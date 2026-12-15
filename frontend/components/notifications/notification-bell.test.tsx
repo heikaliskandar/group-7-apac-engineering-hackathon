@@ -1,38 +1,57 @@
-import { act, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { createMockSource } from "@/lib/notifications/source";
+import { beforeEach, describe, expect, it } from "vitest";
+import { mockApi } from "@/lib/api/mock/mock-api";
+import { resetDb } from "@/lib/api/mock/mock-db";
+import { signInAs } from "@/test/session";
 import { NotificationBell } from "./notification-bell";
 
-describe("NotificationBell", () => {
-  it("shows a toast and an unread badge when a status changes", async () => {
-    const source = createMockSource();
-    render(<NotificationBell role="CUSTOMER" source={source} />);
-    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+function renderBell() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <NotificationBell />
+    </QueryClientProvider>,
+  );
+  return client;
+}
 
-    act(() => source.simulateNext?.("CUSTOMER"));
-
-    expect(screen.getByRole("status")).toHaveTextContent("An officer is reviewing your claim");
-    expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeInTheDocument();
+describe("NotificationBell (mock API, Sam's seed claims)", () => {
+  beforeEach(() => {
+    resetDb();
+    signInAs("sam");
   });
 
-  it("lists notifications in the dropdown and marks them read", async () => {
-    const source = createMockSource();
-    render(<NotificationBell role="OFFICER" source={source} />);
+  it("shows the unread count and lists officer updates that link to the claim", async () => {
+    renderBell();
+    const bell = await screen.findByRole("button", { name: /Notifications, \d+ unread/ });
 
-    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-    expect(screen.getByText("You're all caught up.")).toBeInTheDocument();
+    await userEvent.click(bell);
+    const list = screen.getByRole("list");
+    const question = within(list).getByRole("link", { name: /More information requested/ });
+    expect(question).toHaveAttribute("href", "/claims/3");
+    // No toasts for updates that were already there when the page opened.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Simulate update" }));
-    expect(screen.getByRole("list")).toHaveTextContent("New claim submitted");
-
+  it("marks everything read", async () => {
+    renderBell();
+    await userEvent.click(await screen.findByRole("button", { name: /unread/ }));
     await userEvent.click(screen.getByRole("button", { name: "Mark all read" }));
-    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
-  it("hides the simulate button for a real (non-mock) source", async () => {
-    render(<NotificationBell role="CUSTOMER" source={{ subscribe: () => () => {} }} />);
-    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-    expect(screen.queryByRole("button", { name: "Simulate update" })).not.toBeInTheDocument();
+  it("pops up a toast when an officer acts on a claim", async () => {
+    const client = renderBell();
+    await screen.findByRole("button", { name: /unread/ });
+
+    // An officer (in another tab) picks up Sam's new claim 1.
+    signInAs("officer1");
+    await mockApi.performAction("1", { action: "TAKE_ON" });
+    signInAs("sam");
+
+    await act(() => client.refetchQueries({ queryKey: ["notifications"] }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Officer assigned");
   });
 });

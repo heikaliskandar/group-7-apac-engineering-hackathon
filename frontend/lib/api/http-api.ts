@@ -2,6 +2,7 @@ import { z } from "zod";
 import { endSession, getSession } from "@/lib/auth/session";
 import { fileProblem } from "@/lib/claims/documents";
 import { claimDetailSchema, claimSchema, type ClaimDetail } from "@/lib/claims/types";
+import { notificationFeedSchema } from "@/lib/notifications/types";
 import { profileSchema, roleSchema } from "@/lib/users/types";
 import { ApiError } from "./api-error";
 import type { Api } from "./types";
@@ -186,5 +187,12 @@ export const httpApi: Api = {
     onProgress?.(100);
     return { url, name: file.name, size: file.size, type: file.type };
   },
+  getNotifications: () => request("/me/notifications", notificationFeedSchema),
+  markNotificationsRead: (upTo) =>
+    request("/me/notifications/read", z.object({ unreadCount: z.number() }), {
+      method: "POST",
+      body: upTo ? { upTo } : undefined,
+    }),
+
   listUsers: async () => notBuiltYet("The users list"),
 };

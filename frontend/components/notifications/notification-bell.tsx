@@ -1,32 +1,26 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/hooks/use-notifications";
+import { formatReference } from "@/lib/claims/reference";
 import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/format";
 import { browserPopupsSupported, enableBrowserPopups } from "@/lib/notifications/browser-popup";
-import { notificationSource, type NotificationSource } from "@/lib/notifications/source";
-import type { AppNotification, Role } from "@/lib/notifications/types";
+import type { AppNotification } from "@/lib/notifications/types";
+import { ROUTES } from "@/lib/site";
 import { NotificationToasts } from "./notification-toast";
 
-const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
 /**
- * Self-contained notification bell: drop `<NotificationBell role="CUSTOMER" />`
- * into any page. It owns its dropdown, its toasts and the browser pop-up permission.
- * `role` is passed in because sign-in does not store the signed-in user yet.
+ * The customer's notification bell for the top bar: what officers did on their claims
+ * (GET /me/notifications, checked every 30 seconds). It owns its dropdown, its toasts
+ * and the browser pop-up permission. Each item links to its claim.
  */
-export function NotificationBell({
-  role,
-  source = notificationSource,
-  className,
-}: {
-  role: Role;
-  source?: NotificationSource;
-  className?: string;
-}) {
-  const { items, toasts, unreadCount, markAllRead, dismissToast } = useNotifications(role, source);
+export function NotificationBell({ className }: { className?: string }) {
+  const { items, toasts, unreadCount, isError, markAllRead, isMarkingRead, dismissToast } =
+    useNotifications();
   const [open, setOpen] = useState(false);
   // Only shown inside the dropdown, which never renders on the server, so reading
   // the browser permission here cannot cause a hydration mismatch.
@@ -83,38 +77,38 @@ export function NotificationBell({
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 className="text-base font-semibold">Notifications</h2>
             {unreadCount > 0 && (
-              <Button variant="ghost" className="h-8 px-2" onClick={markAllRead}>
+              <Button
+                variant="ghost"
+                className="h-8 px-2"
+                onClick={markAllRead}
+                disabled={isMarkingRead}
+              >
                 Mark all read
               </Button>
             )}
           </div>
 
-          {items.length === 0 ? (
+          {isError && items.length === 0 ? (
+            <p className="px-4 py-8 text-center text-muted">
+              We couldn&apos;t load your updates. We&apos;ll try again shortly.
+            </p>
+          ) : items.length === 0 ? (
             <p className="px-4 py-8 text-center text-muted">You&apos;re all caught up.</p>
           ) : (
             <ul className="max-h-96 divide-y divide-border overflow-y-auto">
               {items.map((item) => (
-                <NotificationItem key={item.id} item={item} />
+                <NotificationItem key={item.id} item={item} onOpen={() => setOpen(false)} />
               ))}
             </ul>
           )}
 
-          <div className="flex gap-2 border-t border-border p-3">
-            {!popupsOn && browserPopupsSupported() && (
-              <Button variant="outline" className="h-8 flex-1 px-2" onClick={turnOnPopups}>
+          {!popupsOn && browserPopupsSupported() && (
+            <div className="border-t border-border p-3">
+              <Button variant="outline" className="h-8 w-full px-2" onClick={turnOnPopups}>
                 Turn on pop-ups
               </Button>
-            )}
-            {source.simulateNext && (
-              <Button
-                variant="outline"
-                className="h-8 flex-1 px-2"
-                onClick={() => source.simulateNext?.(role)}
-              >
-                Simulate update
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -123,24 +117,36 @@ export function NotificationBell({
   );
 }
 
-function NotificationItem({ item }: { item: AppNotification }) {
+function NotificationItem({ item, onOpen }: { item: AppNotification; onOpen: () => void }) {
   return (
-    <li className={cn("flex gap-3 px-4 py-3", !item.read && "bg-primary-soft")}>
-      {/* Warning dot for items that need the reader to act. */}
-      <span
-        aria-hidden="true"
-        className={cn(
-          "mt-1.5 size-2 shrink-0 rounded-full",
-          item.actionNeeded ? "bg-warning" : "bg-transparent",
-        )}
-      />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-heading">{item.title}</p>
-        <p className="mt-0.5 text-muted">{item.body}</p>
-        <p className="mt-1 text-xs text-muted">
-          {item.claimId} · <time dateTime={item.at}>{TIME_FORMAT.format(new Date(item.at))}</time>
-        </p>
-      </div>
+    <li>
+      <Link
+        href={ROUTES.claim(item.claimId)}
+        onClick={onOpen}
+        className={cn("flex gap-3 px-4 py-3 hover:bg-surface-2", !item.read && "bg-primary-soft")}
+      >
+        {/* Warning dot for items that need the reader to act. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            item.actionRequired ? "bg-warning" : "bg-transparent",
+          )}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-heading">
+            {item.title}
+            {!item.read && <span className="sr-only"> (unread)</span>}
+          </span>
+          {item.message && (
+            <span className="mt-0.5 block wrap-anywhere text-muted">{item.message}</span>
+          )}
+          <span className="mt-1 block text-xs text-muted">
+            {item.claimTitle} · {formatReference(item.claimId)} ·{" "}
+            <time dateTime={item.at}>{formatDateTime(item.at)}</time>
+          </span>
+        </span>
+      </Link>
     </li>
   );
 }

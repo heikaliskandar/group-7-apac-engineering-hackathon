@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -159,6 +160,8 @@ function ShellLayout({
             <Logo variant="onLight" className="ml-1 text-lg text-heading lg:hidden" />
             <span className="flex-1" />
             <ThemeToggle />
+            {/* Only customers get notifications from the backend so far. */}
+            {user?.role === "CUSTOMER" && <NotificationBell />}
             {user && (
               <Link
                 href={ROUTES.profile}

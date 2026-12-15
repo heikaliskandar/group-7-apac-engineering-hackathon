@@ -191,4 +191,21 @@ describe("mock API (mirrors backend/README.md)", () => {
     expect(await mockApi.signIn("sam", "password")).toMatchObject({ identity: { id: "1" } });
     expect(await mockApi.signIn("sam", "wrong")).toBeNull();
   });
+
+  it("lists the customer's officer updates and remembers what was read", async () => {
+    signInAs("sam");
+    const feed = await mockApi.getNotifications();
+    expect(feed.unreadCount).toBeGreaterThan(0);
+    expect(feed.items[0]).toMatchObject({
+      claimId: "3",
+      status: "INFO_REQUESTED",
+      actionRequired: true,
+    });
+
+    expect(await mockApi.markNotificationsRead(feed.items[0]!.at)).toEqual({ unreadCount: 0 });
+    expect((await mockApi.getNotifications()).items.every((item) => item.read)).toBe(true);
+
+    signInAs("officer1");
+    expect(status(await mockApi.getNotifications().catch((e: unknown) => e))).toBe(403);
+  });
 });
