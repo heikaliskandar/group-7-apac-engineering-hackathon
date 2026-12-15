@@ -1,0 +1,59 @@
+name: PR Conflict Check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # Runs on every PR: fails if the branch can't merge cleanly into main
+  check-mergeable:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Test merge with latest main
+        run: |
+          git config user.name "ci"
+          git config user.email "ci@example.com"
+          git fetch origin main
+          git checkout -q "${{ github.event.pull_request.head.sha }}"
+          if git merge --no-commit --no-ff origin/main; then
+            echo "✅ No conflicts with main."
+          else
+            echo "❌ This branch conflicts with main in these files:"
+            git diff --name-only --diff-filter=U
+            echo ""
+            echo "Fix it locally:"
+            echo "  git checkout <your-branch>"
+            echo "  git pull origin main"
+            echo "  # resolve conflicts, then"
+            echo "  git add . && git commit && git push"
+            exit 1
+          fi
+
+  # Runs when main changes: warns every open PR that now conflicts
+  warn-open-prs:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment on PRs that now conflict with main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          sleep 20  # give GitHub time to recompute mergeability
+          for pr in $(gh pr list -R "$REPO" --base main --state open --json number --jq '.[].number'); do
+            state=$(gh pr view "$pr" -R "$REPO" --json mergeable --jq '.mergeable')
+            if [ "$state" = "CONFLICTING" ]; then
+              gh pr comment "$pr" -R "$REPO" --body "⚠️ \`main\` was just updated and this PR now has merge conflicts. Please run \`git pull origin main\` on your branch, resolve the conflicts, and push."
+            fi
+          done
