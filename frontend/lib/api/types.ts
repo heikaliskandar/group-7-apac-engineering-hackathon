@@ -83,6 +83,8 @@ export interface Api {
    * counts as read; without it, everything up to now. Returns the new unread count.
    */
   markNotificationsRead(upTo?: string): Promise<{ unreadCount: number }>;
+  /** POST /me/notifications/:id/read: one notification the person opened. Returns the new unread count. */
+  markNotificationRead(id: string): Promise<{ unreadCount: number }>;
 
   /** Not built yet (users list, for officers). */
   listUsers(): Promise<Profile[]>;

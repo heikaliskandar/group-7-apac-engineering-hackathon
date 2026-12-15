@@ -205,6 +205,7 @@ export const mockApi: Api = {
     const items = notificationsFor(
       db.claims.filter((claim) => claim.customerId === user.id),
       db.notificationsReadAt?.[user.id] ?? null,
+      db.notificationReadIds?.[user.id] ?? [],
     );
     return { unreadCount: items.filter((item) => !item.read).length, items: items.slice(0, 20) };
   },
@@ -222,6 +223,25 @@ export const mockApi: Api = {
       [user.id]: current && current > target ? current : target,
     };
     writeDb(db);
+    return { unreadCount: (await this.getNotifications()).unreadCount };
+  },
+
+  async markNotificationRead(id) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    // Like the backend: only officer actions on this customer's own claims.
+    const exists = db.claims.some(
+      (claim) =>
+        claim.customerId === user.id &&
+        claim.history.some((entry) => entry.id === id && entry.actor.role === "OFFICER"),
+    );
+    if (!exists) throw new ApiError(404, `Notification ${id} not found`);
+    const current = db.notificationReadIds?.[user.id] ?? [];
+    if (!current.includes(id)) {
+      db.notificationReadIds = { ...db.notificationReadIds, [user.id]: [...current, id] };
+      writeDb(db);
+    }
     return { unreadCount: (await this.getNotifications()).unreadCount };
   },
 

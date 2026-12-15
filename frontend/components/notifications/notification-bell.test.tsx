@@ -42,6 +42,24 @@ describe("NotificationBell (mock API, Sam's seed claims)", () => {
     expect(await screen.findByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
+  it("drops the count by one when a single update is opened", async () => {
+    renderBell();
+    const bell = await screen.findByRole("button", { name: /Notifications, \d+ unread/ });
+    const before = Number(/(\d+) unread/.exec(bell.getAttribute("aria-label")!)![1]);
+
+    await userEvent.click(bell);
+    await userEvent.click(screen.getByRole("link", { name: /More information requested/ }));
+
+    const after = before - 1;
+    expect(
+      await screen.findByRole("button", {
+        name: after ? `Notifications, ${after} unread` : "Notifications",
+      }),
+    ).toBeInTheDocument();
+    // The server agrees, so the next check doesn't bring it back.
+    expect((await mockApi.getNotifications()).unreadCount).toBe(after);
+  });
+
   it("pops up a toast when an officer acts on a claim", async () => {
     const client = renderBell();
     await screen.findByRole("button", { name: /unread/ });

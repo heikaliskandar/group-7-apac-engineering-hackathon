@@ -211,6 +211,12 @@ export const httpApi: Api = {
       method: "POST",
       body: upTo ? { upTo } : undefined,
     }),
+  markNotificationRead: (id) =>
+    request(
+      `/me/notifications/${encodeURIComponent(id)}/read`,
+      z.object({ unreadCount: z.number() }),
+      { method: "POST" },
+    ),
 
   listUsers: () => request("/users", z.array(profileSchema)),
 };

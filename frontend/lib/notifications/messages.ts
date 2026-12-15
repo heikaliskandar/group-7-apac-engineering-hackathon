@@ -34,9 +34,14 @@ export function officerUpdate(entry: HistoryEntry): Pick<AppNotification, "title
 
 /**
  * The customer's notifications for their claims: every officer action, newest first.
- * `readAt` is when they last marked them read (null if never). Used by the mock API.
+ * `readAt` is when they last marked them all read (null if never); `readIds` are the ones
+ * they opened one by one. Used by the mock API.
  */
-export function notificationsFor(claims: ClaimDetail[], readAt: string | null): AppNotification[] {
+export function notificationsFor(
+  claims: ClaimDetail[],
+  readAt: string | null,
+  readIds: readonly string[] = [],
+): AppNotification[] {
   return claims
     .flatMap((claim) =>
       claim.history
@@ -49,7 +54,7 @@ export function notificationsFor(claims: ClaimDetail[], readAt: string | null): 
           ...officerUpdate(entry),
           actionRequired: entry.toStatus === "INFO_REQUESTED" && claim.status === "INFO_REQUESTED",
           at: entry.createdAt,
-          read: readAt !== null && entry.createdAt <= readAt,
+          read: readIds.includes(entry.id) || (readAt !== null && entry.createdAt <= readAt),
         })),
     )
     .sort((a, b) => b.at.localeCompare(a.at));

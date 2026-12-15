@@ -84,6 +84,9 @@ Append-only audit log, one row for **every** status change.
 | actor_id, actor_role | who made the change |
 | reason | required by the contract for approve, reject and request info |
 
+### `notification_reads`
+Single notifications a customer opened: `user_id`, `history_id` (→ `status_history.id`), `read_at`. A notification counts as read if it is on or before `users.notifications_read_at` ("Mark all read") **or** has a row here.
+
 ### `claim_edits`
 One row per customer edit (only allowed while `SUBMITTED`): `claim_id`, `author_id`, `changed_fields` (column names). Shown in the tracker.
 

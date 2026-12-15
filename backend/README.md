@@ -85,6 +85,7 @@ Authorization: Bearer <token>
 |---|---|---|
 | GET | `/me/notifications?limit=20` | What officers did on my claims, newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
 | POST | `/me/notifications/read` | Optional `{ upTo }`. Marks everything up to that time as read (send the newest item's `at`). Without a body, marks everything up to now. Returns the new `unreadCount` |
+| POST | `/me/notifications/:id/read` | Marks one notification as read (when the customer opens it). Returns the new `unreadCount`. 404 if it isn't an officer action on one of my claims |
 
 ```json
 {

@@ -20,6 +20,8 @@ export interface MockDb {
   nextRowId: number;
   /** Per customer id: notifications up to this time count as read. */
   notificationsReadAt?: Record<string, string>;
+  /** Per customer id: notifications opened one by one (history entry ids). */
+  notificationReadIds?: Record<string, string[]>;
 }
 
 export function readDb(): MockDb {
