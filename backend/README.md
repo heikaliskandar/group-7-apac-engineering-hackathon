@@ -1,0 +1,77 @@
+# Backend: Claims Express API
+
+Node.js 22 + Fastify 5 + PostgreSQL. Plain JavaScript (ES modules), no build step.
+
+## Run it
+```bash
+docker compose up -d          # from the repo root: starts Postgres (see database/README.md)
+cd backend
+cp .env.example .env          # first time only
+npm install
+npm run dev                   # http://localhost:8000, restarts when you save
+```
+
+## Tests
+```bash
+npm test          # unit + API tests, no database needed (this is what CI runs)
+npm run test:db   # also runs the full claimant flow against your local Postgres
+```
+
+## Who is signed in?
+Real login is out of scope. The frontend sends the demo username in a header:
+```
+X-Username: sam
+```
+The API loads that user from the `users` table. It returns **401** if the header is missing or the user is unknown, and **403** if the user has the wrong role.
+
+## Endpoints
+
+### Customer (claimant): `src/routes/customer.js`
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/me` | Signed-in customer's personal details, **used to pre-fill the claim form** |
+| GET | `/me/claims` | Their own claims, newest first |
+| POST | `/claims` | Submit a claim. Returns 201 with the claim, including its `priority` |
+| POST | `/claims/:id/replies` | `{ message }`. Answers an info request: `INFO_REQUESTED → IN_REVIEW`. Returns 409 if the claim isn't waiting for info |
+
+`POST /claims` body:
+```json
+{
+  "incidentType": "Car park collision",
+  "incidentDate": "2026-12-15T09:30:00Z",
+  "location": "Level 2, Mid Valley car park",
+  "description": "Another car reversed into my rear bumper.",
+  "anyoneInjured": false,
+  "carDrivable": true,
+  "damageSeverity": "MINOR",
+
+  "contactName": "Sam Tan",
+  "contactEmail": "sam@example.com",
+  "contactPhone": "+60 12-345 6789",
+  "policyNumber": "POL-2026-00123",
+  "vehiclePlate": "WXY 1234"
+}
+```
+- The `contact*`, `policyNumber` and `vehiclePlate` fields are **optional**. If they're left out, the API uses the customer's profile.
+- `damageSeverity` must be `MINOR`, `MODERATE` or `MAJOR`.
+- `incidentDate` can't be in the future.
+- `priority` is worked out by the database: **HIGH** if someone was injured, the car can't be driven, or the damage is major. Otherwise **LOW**.
+
+### Shared: `src/routes/claim-detail.js`
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/claims/:id` | Claim with `photoUrls[]`, `history[]` and `replies[]`. A customer only sees their own claims (404 otherwise); an officer sees any claim |
+
+### Officer: to do (officer teammate)
+Create `src/routes/officer.js` and register it in `src/app.js`. Use `requireUser(db, 'OFFICER')` from `src/auth.js`, `canTransition()` from `src/status.js`, and `withTransaction()` from `src/db.js` so every status change and its `status_history` row are saved together.
+
+## Errors
+Every error is JSON: `{ "error": "message" }`.
+
+| Status | Meaning |
+|---|---|
+| 400 | Bad input |
+| 401 | No or unknown user |
+| 403 | Wrong role |
+| 404 | Not found, or not your claim |
+| 409 | Status change not allowed |
