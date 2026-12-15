@@ -1,0 +1,78 @@
+// Full claimant flow against the real Postgres. Runs with `npm run test:db`;
+// skipped by plain `npm test` (and in CI) because DATABASE_URL isn't set there.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildApp } from '../src/app.js';
+import { createPool } from '../src/db.js';
+
+const url = process.env.DATABASE_URL;
+const db = url ? createPool(url) : null;
+const app = db ? buildApp({ db }) : null;
+const asSam = { 'x-username': 'sam' };
+const created = [];
+
+const claim = (answers) => ({
+  incidentType: 'Test collision',
+  incidentDate: new Date(Date.now() - 3600_000).toISOString(),
+  location: 'Test car park',
+  description: 'Integration test claim, please ignore.',
+  ...answers,
+});
+
+async function submit(answers) {
+  const res = await app.inject({ method: 'POST', url: '/claims', headers: asSam, payload: claim(answers) });
+  assert.equal(res.statusCode, 201, res.body);
+  created.push(res.json().id);
+  return res.json();
+}
+
+after(async () => {
+  if (!db) return;
+  if (created.length) await db.query('DELETE FROM claims WHERE id = ANY($1::int[])', [created]);
+  await db.end();
+});
+
+test('submitted claim is pre-filled from the profile and logged as SUBMITTED', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  assert.equal(c.status, 'SUBMITTED');
+  assert.equal(c.contactName, 'Sam Tan');
+  assert.equal(c.policyNumber, 'POL-2026-00123');
+  assert.equal(c.history.length, 1);
+  assert.equal(c.history[0].toStatus, 'SUBMITTED');
+  assert.equal(c.history[0].actor.role, 'CUSTOMER');
+});
+
+test('priority is LOW only when nobody is hurt, the car drives and damage is not major', { skip: !db }, async () => {
+  assert.equal((await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MODERATE' })).priority, 'LOW');
+  assert.equal((await submit({ anyoneInjured: true, carDrivable: true, damageSeverity: 'MINOR' })).priority, 'HIGH');
+  assert.equal((await submit({ anyoneInjured: false, carDrivable: false, damageSeverity: 'MINOR' })).priority, 'HIGH');
+  assert.equal((await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MAJOR' })).priority, 'HIGH');
+});
+
+test('the new claim appears in /me/claims', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  const res = await app.inject({ method: 'GET', url: '/me/claims', headers: asSam });
+  assert.ok(res.json().some((x) => x.id === c.id));
+});
+
+test('replying to an info request moves the claim back to IN_REVIEW and logs it', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  // Pretend an officer took it on and asked for info (the officer API is another teammate's task).
+  await db.query(
+    `UPDATE claims SET status = 'INFO_REQUESTED' WHERE id = $1`, [c.id]);
+
+  const res = await app.inject({
+    method: 'POST', url: `/claims/${c.id}/replies`, headers: asSam, payload: { message: 'Photo attached.' },
+  });
+  assert.equal(res.statusCode, 201, res.body);
+  const updated = res.json();
+  assert.equal(updated.status, 'IN_REVIEW');
+  assert.equal(updated.replies[0].message, 'Photo attached.');
+  assert.deepEqual(updated.history.at(-1).fromStatus, 'INFO_REQUESTED');
+  assert.deepEqual(updated.history.at(-1).toStatus, 'IN_REVIEW');
+
+  const again = await app.inject({
+    method: 'POST', url: `/claims/${c.id}/replies`, headers: asSam, payload: { message: 'Again' },
+  });
+  assert.equal(again.statusCode, 409);
+});

@@ -1,12 +1,12 @@
 # Database
 
-PostgreSQL 16, running in Docker. No install needed apart from Docker Desktop.
+PostgreSQL 16, running in Docker. You only need Docker Desktop. The schema follows the **API contract** in the root README.
 
 ## Start it
 ```bash
 docker compose up -d
 ```
-The first time it starts, it runs `01-schema.sql` (creates tables) and `02-seed.sql` (adds 5 sample claims).
+The first time it starts, it runs `01-schema.sql` (creates tables) and `02-seed.sql` (adds sample users and claims).
 
 ## Connect
 ```
@@ -17,41 +17,82 @@ Put this in your backend's `.env` file (never commit `.env`).
 Open a SQL prompt: `docker compose exec db psql -U claims`
 
 ## Reset to fresh sample data
-Deletes everything and runs the schema and seed again:
+Run this after pulling a schema change. It deletes everything and runs the schema and seed again:
 ```bash
 docker compose down -v && docker compose up -d
 ```
 
 ## Tables
 
-### `claims`
-| Column | Type | Notes |
-|---|---|---|
-| id | serial | primary key |
-| claimant_name, claimant_email, description | text | from the client's form |
-| status | text | `Submitted` → `AI Drafted` → `Approved` / `Rejected` |
-| category, urgency | text | set by the AI (urgency: `High` / `Medium` / `Low`) |
-| draft_reply, ai_reason | text | the AI's draft and why it chose that category/urgency |
-| final_reply, reviewed_by | text | set when the claims officer approves/rejects |
-| created_at, updated_at | timestamptz | |
+### `users`
+Customers and claims officers. **Customer personal details are stored here, so the claim form can fill them in automatically.**
 
-### `claim_logs`
-One row for every action on a claim (the audit log).
-| Column | Type | Notes |
-|---|---|---|
-| id | serial | primary key |
-| claim_id | int | → claims.id |
-| action | text | e.g. `Claim submitted`, `AI drafted reply`, `Approved with edits`, `Rejected` |
-| from_status, to_status | text | status before and after |
-| actor | text | claimant name, `AI`, or officer name |
-| details | text | e.g. reject reason |
-| created_at | timestamptz | |
+| Column | Notes |
+|---|---|
+| id, username | `username` matches the demo accounts (`sam`, `officer1`) |
+| role | `CUSTOMER` or `OFFICER` |
+| full_name, email, phone, address | personal details |
+| policy_number, vehicle_plate, vehicle_model | customers only |
+
+### `claims`
+| Column | Notes |
+|---|---|
+| id | |
+| customer_id | → `users.id`, the customer who submitted it |
+| contact_name, contact_email, contact_phone, policy_number, vehicle_plate | personal details **as submitted**. Pre-filled from `users`; the customer can edit them. Copied onto the claim so it keeps what was sent |
+| incident_type, incident_date, location, description | the incident: what, when, where |
+| anyone_injured | boolean. *Was anyone injured?* |
+| car_drivable | boolean. *Can your car still be driven?* |
+| damage_severity | `MINOR` · `MODERATE` · `MAJOR`. *How bad is the damage?* |
+| priority | `HIGH` or `LOW`. **Set automatically by the database. Don't insert or update it.** See [Priority rule](#priority-rule) |
+| status | `SUBMITTED` · `IN_REVIEW` · `INFO_REQUESTED` · `APPROVED` · `REJECTED` |
+| ai_summary | bonus: AI summary of the description |
+| assigned_officer_id | → `users.id`, set when an officer takes the claim on |
+| created_at, updated_at | |
+
+### Priority rule
+The customer answers 3 questions on the claim form. The priority is **HIGH** if any one of these is true:
+
+| Question | Answer that makes it HIGH |
+|---|---|
+| Was anyone injured? | Yes |
+| Can your car still be driven? | No |
+| How bad is the damage? | Major |
+
+Otherwise it is **LOW**. `priority` is a generated column, so the rule lives only in `01-schema.sql`. Postgres rejects any attempt to set the priority directly.
+
+Officer queue order: HIGH first, then oldest first.
+```sql
+SELECT * FROM claims
+WHERE status IN ('SUBMITTED', 'IN_REVIEW', 'INFO_REQUESTED')
+ORDER BY priority = 'HIGH' DESC, created_at;
+```
+
+### `claim_photos`
+`claim_id`, `url`. One row per uploaded photo.
+
+### `status_history`
+Append-only audit log, one row for **every** status change.
+
+| Column | Notes |
+|---|---|
+| claim_id | → `claims.id` |
+| from_status, to_status | `from_status` is NULL for the first `SUBMITTED` row |
+| actor_id, actor_role | who made the change |
+| reason | required by the contract for approve, reject and request info |
+
+### `claim_replies`
+The customer's answers to "Can you send us more information?": `claim_id`, `author_id`, `message`.
 
 ## Sample data
-| id | Claimant | Status | Note |
-|---|---|---|---|
-| 1 | Ali Rahman | Submitted | car accident, just arrived |
-| 2 | Mei Lin Tan | Submitted | flooded house, **stuck for 3 days** |
-| 3 | Raj Kumar | AI Drafted | waiting for officer approval |
-| 4 | Siti Aminah | Approved | approved with edits |
-| 5 | John Smith | Rejected | not covered |
+
+**Users:** `sam` (customer, Sam Tan), `alex` (customer, Alex Kumar), `officer1` (Officer Lee), `officer2` (Officer Wong).
+
+| Claim | Customer | Status | Priority | Answers (injured / drivable / damage) | Why it's useful |
+|---|---|---|---|---|---|
+| 1 | sam | SUBMITTED | LOW | no / yes / minor | new claim, 30 minutes old |
+| 2 | alex | SUBMITTED | HIGH | no / **no** / **major** | **stuck**: 4 days and nobody has taken it on |
+| 3 | sam | INFO_REQUESTED | LOW | no / yes / moderate | tests Sam's reply box |
+| 4 | sam | APPROVED | HIGH | no / **no** / **major** | full history timeline |
+| 5 | alex | REJECTED | LOW | no / yes / minor | rejected with a reason |
+| 6 | alex | IN_REVIEW | HIGH | **yes** / yes / minor | assigned to officer2 |
