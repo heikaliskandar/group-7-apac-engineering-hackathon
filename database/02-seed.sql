@@ -56,9 +56,10 @@ INSERT INTO claims (id, customer_id, contact_name, contact_email, contact_phone,
 
 SELECT setval('claims_id_seq', (SELECT MAX(id) FROM claims));
 
-INSERT INTO claim_photos (claim_id, url) VALUES
-(1, '/uploads/sample-bumper.jpg'),
-(3, '/uploads/sample-windscreen.jpg');
+-- Photos uploaded together with the claim
+INSERT INTO claim_photos (claim_id, url, created_at) VALUES
+(1, '/uploads/sample-bumper.jpg',     now() - interval '29 minutes'),
+(3, '/uploads/sample-windscreen.jpg', now() - interval '5 days' + interval '1 minute');
 
 INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, reason, created_at) VALUES
 (1, NULL,             'SUBMITTED',      1, 'CUSTOMER', NULL, now() - interval '30 minutes'),
