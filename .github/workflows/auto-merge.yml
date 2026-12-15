@@ -1,0 +1,85 @@
+name: Auto Merge to Main
+
+# On every push to a personal branch: check it, then merge it into main.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: write
+
+# One merge at a time across the whole repo, so two pushes don't race each other.
+concurrency:
+  group: auto-merge-main
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for conflicts with main
+        run: |
+          git config user.name "ci"
+          git config user.email "ci@example.com"
+          git fetch origin main
+          if git merge --no-commit --no-ff origin/main; then
+            echo "✅ No conflicts with main."
+            git merge --abort 2>/dev/null || true
+          else
+            echo "❌ This branch conflicts with main in these files:"
+            git diff --name-only --diff-filter=U
+            echo ""
+            echo "Fix it locally:  git pull origin main  -> resolve -> commit -> push"
+            exit 1
+          fi
+
+      - name: Set up Node
+        if: hashFiles('**/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install, lint, test, build (every package.json found)
+        if: hashFiles('**/package.json') != ''
+        run: |
+          for dir in $(find . -name package.json -not -path "*/node_modules/*" -exec dirname {} \;); do
+            echo "::group::$dir"
+            cd "$dir"
+            if [ -f package-lock.json ]; then npm ci; else npm install; fi
+            npm run lint --if-present
+            npm test --if-present
+            npm run build --if-present
+            cd - > /dev/null
+            echo "::endgroup::"
+          done
+
+  merge:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge branch into main and push
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+
+          if git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "main already contains $BRANCH. Nothing to merge."
+            exit 0
+          fi
+
+          git merge --no-ff "$SHA" -m "Merge branch '$BRANCH' into main (auto)"
+          git push origin HEAD:main
+          echo "✅ Merged $BRANCH into main."

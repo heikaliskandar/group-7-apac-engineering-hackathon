@@ -330,7 +330,7 @@ To avoid merge conflicts:
    git pull origin main               # resolve any conflicts locally
    git push origin <your-name>
    ```
-4. Open a Pull Request into `main`. The **PR Conflict Check** must pass before merging.
+4. That's it: the **Auto Merge to Main** workflow runs on every push to your branch. It checks for conflicts with `main`, runs lint/test/build for any `package.json`, then merges your branch into `main` automatically. If a check fails, nothing is merged: fix it and push again.
 5. Pull `main` often. Small, frequent PRs mean fewer conflicts.
 6. Split work by file or folder where possible, so two people don't edit the same lines.
 
