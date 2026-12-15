@@ -27,10 +27,11 @@ export function HeroPanel() {
         <Logo className="text-xl md:text-2xl" />
       </header>
 
-      {/* Decorative: screen readers get the page heading instead. */}
+      {/* Decorative: screen readers get the page heading instead. Hidden on short phone
+          screens, where the photo is too small to hold it under the logo bar. */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-5 bottom-5 z-2 md:inset-x-6.5 md:bottom-12"
+        className="absolute inset-x-5 bottom-5 z-2 md:inset-x-6.5 md:bottom-12 max-md:[@media(max-height:640px)]:hidden"
       >
         <TypewriterGreeting />
         <p className="mt-1.5 text-[13px] text-white/88 md:mt-3 md:text-[15px]">{SITE.tagline}</p>
