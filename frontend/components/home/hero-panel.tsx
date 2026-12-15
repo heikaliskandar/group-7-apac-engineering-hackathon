@@ -7,7 +7,7 @@ import { TypewriterGreeting } from "./typewriter-greeting";
 /** Left half of the homepage: photo, logo bar and the animated greeting. */
 export function HeroPanel() {
   return (
-    <section className="relative isolate h-45 overflow-hidden rounded-card bg-[#0b0b0d] text-white sm:h-55 md:h-auto md:min-h-140">
+    <section className="relative isolate h-[clamp(88px,22dvh,220px)] overflow-hidden rounded-card bg-[#0b0b0d] text-white md:h-auto md:min-h-0">
       <Image
         src={heroImage}
         alt=""
@@ -27,10 +27,11 @@ export function HeroPanel() {
         <Logo className="text-xl md:text-2xl" />
       </header>
 
-      {/* Decorative: screen readers get the page heading instead. */}
+      {/* Decorative: screen readers get the page heading instead. Hidden on short phone
+          screens, where the photo is too small to hold it under the logo bar. */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-5 bottom-5 z-2 md:inset-x-6.5 md:bottom-12"
+        className="absolute inset-x-5 bottom-5 z-2 md:inset-x-6.5 md:bottom-12 max-md:[@media(max-height:640px)]:hidden"
       >
         <TypewriterGreeting />
         <p className="mt-1.5 text-[13px] text-white/88 md:mt-3 md:text-[15px]">{SITE.tagline}</p>
