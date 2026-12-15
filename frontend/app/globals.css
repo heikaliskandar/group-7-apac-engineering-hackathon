@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens
+ * -------------
+ * Ported from the take-home design system. Components never use raw hex values:
+ * they use the Tailwind utilities generated from @theme below (bg-surface,
+ * text-muted, border-line, ...). Change a colour here and the whole app follows.
+ */
+
+/* Dark mode is driven by the `dark` class that next-themes puts on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --app-bg: #f4f7fc;
+  --app-surface: #ffffff;
+  --app-surface-2: #f7f9fd;
+  --app-border: #edf0f6;
+  --app-text: #1d2433;
+  --app-heading: #0f1f3d;
+  --app-muted: #5d6577;
+  --app-primary: #3461d9;
+  --app-primary-strong: #2a50b8;
+  --app-primary-soft: #eef4ff;
+  --app-ink: #0b0b0c;
+  --app-ink-hover: #2a2a2e;
+  --app-on-ink: #ffffff;
+  --app-line: #d3d8e1;
+  --app-line-strong: #9aa0ab;
+  --app-success: #066b50;
+  --app-warning: #964307;
+  --app-danger: #b42525;
+  --app-shadow: 0 1px 3px rgb(42 67 155 / 5%), 0 10px 30px -8px rgb(42 67 155 / 10%);
+  --app-focus: 0 0 0 3px rgb(52 97 217 / 25%);
+  color-scheme: light;
+}
+
+.dark {
+  --app-bg: #0b0f17;
+  --app-surface: #141a25;
+  --app-surface-2: #1a2130;
+  --app-border: #232b3a;
+  --app-text: #e3e7ef;
+  --app-heading: #f1f4f9;
+  --app-muted: #8d96a8;
+  --app-primary: #6f97f8;
+  --app-primary-strong: #8fb0ff;
+  --app-primary-soft: rgb(111 151 248 / 14%);
+  --app-ink: #f4f5f7;
+  --app-ink-hover: #d9dce2;
+  --app-on-ink: #0b0b0c;
+  --app-line: #323a4a;
+  --app-line-strong: #5a6375;
+  --app-success: #34c99b;
+  --app-warning: #f5b454;
+  --app-danger: #f2706b;
+  --app-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 30px -8px rgb(0 0 0 / 45%);
+  --app-focus: 0 0 0 3px rgb(111 151 248 / 30%);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+
+  --color-page: var(--app-bg);
+  --color-surface: var(--app-surface);
+  --color-surface-2: var(--app-surface-2);
+  --color-border: var(--app-border);
+  --color-text: var(--app-text);
+  --color-heading: var(--app-heading);
+  --color-muted: var(--app-muted);
+  --color-primary: var(--app-primary);
+  --color-primary-strong: var(--app-primary-strong);
+  --color-primary-soft: var(--app-primary-soft);
+  --color-ink: var(--app-ink);
+  --color-ink-hover: var(--app-ink-hover);
+  --color-on-ink: var(--app-on-ink);
+  --color-line: var(--app-line);
+  --color-line-strong: var(--app-line-strong);
+  --color-success: var(--app-success);
+  --color-warning: var(--app-warning);
+  --color-danger: var(--app-danger);
+
+  --radius-control: 10px;
+  --radius-card: 18px;
+  --radius-frame: 28px;
+
+  --shadow-card: var(--app-shadow);
+  --shadow-focus: var(--app-focus);
+
+  /* Blinking text cursor for the homepage greeting: `animate-caret`. */
+  --animate-caret: caret-blink 1s steps(1) infinite;
+
+  @keyframes caret-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-sm text-text antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight text-heading;
+  }
+
+  :focus-visible {
+    @apply shadow-focus outline-none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

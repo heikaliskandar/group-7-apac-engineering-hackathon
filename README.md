@@ -107,11 +107,13 @@ stateDiagram-v2
 | Layer | Choice | Why this over the alternatives |
 |---|---|---|
 | Framework | **Next.js (App Router)** | File-based routing maps directly to our pages (`/claims/[id]`, `/officer`). Server components keep the claims list fast. Route handlers allow API mocking before the backend is ready. Chosen over **Vite + React Router**, which needs manual routing and SSR setup, and **CRA**, which is deprecated. |
-| UI library | **React** | The team already has a React UI from a previous take-home assessment that we can reuse, which saves hackathon time. It also has the largest ecosystem. Chosen over **Vue** and **Angular**, which would mean starting from zero. |
+| UI library | **React** | The largest ecosystem and the team's strongest skill. The design system (colour tokens, sign-in layout, dark mode) is ported from our earlier take-home assessment, which was built in Angular, so we keep a proven look without rebuilding the design. Chosen over **Vue** and **Angular**. |
 | Language | **TypeScript** | Typing the `ClaimStatus` union and the API contract catches invalid status transitions and payload mismatches at compile time, which directly supports the must-have rules. Chosen over plain **JavaScript**. |
 | Styling | **Tailwind CSS** | Fast to build consistent, responsive UI with no context switching. Status colours (badges, timeline) are easy to keep consistent. Chosen over **CSS Modules** (slower to build) and **CSS-in-JS** (runtime cost, friction with server components). |
 | Forms and validation | **React Hook Form + Zod** | The incident form and the "reason" modals need validation. A Zod schema can be shared with the API types. Chosen over hand-rolled `useState` forms. |
-| Server state | **TanStack Query** | Caching, refetch on focus, and optimistic updates for officer actions, so the tracker page stays fresh without manual plumbing. Chosen over ad-hoc `useEffect` fetching. |
+| Server state | **TanStack Query** *(planned, added with the first API call)* | Caching, refetch on focus, and optimistic updates for officer actions, so the tracker page stays fresh without manual plumbing. Chosen over ad-hoc `useEffect` fetching. |
+| Theming | **next-themes** | Light and dark mode with no flash of the wrong theme on load, in a few lines. Chosen over a hand-written theme script. |
+| Icons | **lucide-react** | Tree-shaken SVG icons, so only the icons we use are shipped. Chosen over an icon font, which downloads the whole set. |
 
 ### Backend (to be decided)
 
@@ -127,7 +129,7 @@ stateDiagram-v2
 | Area | Tooling |
 |---|---|
 | Linting and formatting | ESLint + Prettier |
-| Unit and component tests | To be confirmed by QA (for example Vitest or Jest + React Testing Library) |
+| Unit and component tests | **Vitest + React Testing Library** (frontend). Fast, and it shares the TypeScript setup |
 | End-to-end tests | To be confirmed by QA (for example Playwright) |
 | CI | GitHub Actions (PR Conflict Check is already in place) |
 
@@ -162,7 +164,7 @@ flowchart LR
 
 | Route | Audience | Purpose |
 |---|---|---|
-| `/` | All | Landing page, choose customer or officer |
+| `/` | All | Sign in as a customer or a claims officer *(demo accounts for now)* |
 | `/claims/new` | Customer | Report an incident |
 | `/claims/[id]` | Customer | Tracker timeline, plus a reply box when info is requested |
 | `/officer` | Officer | Claims queue, sorted by urgency |
@@ -173,17 +175,19 @@ flowchart LR
 
 ## 📁 Project Structure
 
-> Planned layout. This will be updated as the code lands.
+> `frontend/` is in place. `backend/` and `tests/` are planned.
 
 ```
 .
-├── frontend/                 # Next.js app (owner: frontend)
-│   ├── app/                  # App Router pages & layouts
-│   │   ├── claims/
-│   │   └── officer/
-│   ├── components/           # StatusBadge, Timeline, ClaimCard, ReasonModal…
-│   ├── lib/                  # API client, types, status rules, Zod schemas
-│   └── public/
+├── frontend/                 # Next.js app (owner: frontend). See frontend/README.md
+│   ├── app/                  # Routes: one folder per URL (page.tsx, layout.tsx)
+│   ├── components/
+│   │   ├── ui/               # Generic building blocks: Button, Input, FormField
+│   │   ├── home/             # Components used only by the homepage
+│   │   ├── brand/  theme/  layout/
+│   ├── hooks/                # Reusable React hooks
+│   ├── lib/                  # Non-UI code: config, auth, (soon) API client and types
+│   └── public/               # Static files (images)
 ├── backend/                  # API service (owner: backend)
 ├── tests/                    # E2E & integration tests (owner: QA)
 ├── docs/
@@ -209,7 +213,6 @@ cd group-7-apac-engineering-hackathon
 
 # Frontend
 cd frontend
-cp .env.example .env.local
 npm install
 npm run dev
 ```
@@ -223,7 +226,7 @@ The app runs at **http://localhost:3000**.
 | `NEXT_PUBLIC_API_BASE_URL` | Base URL of the backend API | `http://localhost:8000` |
 | `NEXT_PUBLIC_USE_MOCKS` | Use the built-in mock API while the backend is in progress | `true` |
 
-> Never commit `.env` files. Only `.env.example` is tracked.
+> Not used yet: these arrive with the API client. Never commit `.env` files; only `.env.example` will be tracked.
 
 ### Scripts (frontend)
 
@@ -234,6 +237,8 @@ The app runs at **http://localhost:3000**.
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
 | `npm test` | Run unit and component tests |
+| `npm run typecheck` | Check TypeScript types |
+| `npm run format` | Format all files with Prettier |
 
 ---
 
