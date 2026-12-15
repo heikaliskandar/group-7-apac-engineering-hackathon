@@ -9,7 +9,15 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Demo sign-in: `sam` (customer) or `officer1` (claims officer), password `password`.
+Demo sign-in, password `password` for everyone:
+
+| Username   | Who                          | Try this                                                     |
+| ---------- | ---------------------------- | ------------------------------------------------------------ |
+| `sam`      | Customer (Sam Tan)           | CLM-1001 is waiting for Sam's answer. Report a new incident. |
+| `officer1` | Claims officer (Aina Rahman) | Take on a new claim, request info, approve or reject.        |
+| `officer2` | Claims officer (Daniel Lim)  | Open CLM-1007: only Aina can decide it.                      |
+
+Also `priya`, `ahmad` and `mei` (customers). Open the customer and the officer in two browser windows (one normal, one private) to watch a claim move in both.
 
 | Command                           | What it does                           |
 | --------------------------------- | -------------------------------------- |
@@ -25,22 +33,41 @@ Demo sign-in: `sam` (customer) or `officer1` (claims officer), password `passwor
 ## Where things go
 
 ```
-app/                    Routes. One folder per URL; keep page.tsx thin, mostly composing components.
-  page.tsx              /            Sign in (homepage)
-  claims/new/page.tsx   /claims/new  Report an incident (placeholder)
-  officer/page.tsx      /officer     Claims queue (placeholder)
-  layout.tsx            Fonts, metadata, theme provider
-  globals.css           Design tokens + Tailwind theme. The only place with raw colours.
+app/                          Routes. One folder per URL; page.tsx only renders a component.
+  page.tsx                    /                      Sign in
+  claims/layout.tsx           (customer shell: sidebar, sign-in check)
+  claims/page.tsx             /claims                My claims
+  claims/new/page.tsx         /claims/new            Report an incident (with documents)
+  claims/[id]/page.tsx        /claims/:id            Claim tracker + reply to info requests
+  officer/layout.tsx          (officer shell)
+  officer/page.tsx            /officer               Claims queue, most urgent first
+  officer/claims/[id]/page.tsx /officer/claims/:id   Claim detail: take on, request info, approve, reject
+  officer/users/page.tsx      /officer/users         Users and open-claim workload
 components/
-  ui/                   Generic building blocks with no business logic: Button, Input, FormField
-  home/                 Used only by the homepage
-  brand/ theme/ layout/ Logo, dark-mode toggle, shared page shells
-hooks/                  Reusable React hooks (use-*.ts)
-lib/                    Non-UI code: site config and routes, auth, (soon) API client and types
-public/images/          Static images
+  ui/                         Generic building blocks, no business logic: Button, Card, Modal, Tabs…
+  claims/                     Claim pieces used by both customers and officers: table, tracker, history…
+  customer/  officer/  users/ Page-level components for each area
+  home/  layout/  brand/  theme/
+hooks/                        React hooks: use-claims (data), use-current-user, use-users, use-now…
+lib/
+  api/                        THE API: types.ts (contract), index.ts (`api`), mock/ (in-browser backend)
+  claims/                     Domain rules: workflow.ts (status flow), urgency.ts, documents.ts, labels.ts
+  auth/  users/               Sign-in, session, user types
+public/images/                Static images
 ```
 
-**Rule of thumb:** a component used by one page lives in `components/<page>/`. Move it to `components/ui/` only when a second page needs it.
+**Rule of thumb:** a component used by one page lives in its area folder (`components/officer/`). Move it to `components/claims/` or `components/ui/` only when a second area needs it.
+
+## Data: the mock API
+
+The backend isn't ready, so `lib/api/mock/` plays the backend in the browser:
+
+- **Pages never call the mock directly.** They use the hooks in `hooks/use-claims.ts`, which call `api` from `lib/api/index.ts`.
+- **Same rules as the real backend:** only allowed status changes (409 otherwise), customers see only their own claims (404), a reason is required (400), and every change is added to the claim's history.
+- **Shared data:** it's saved in `localStorage`, so a customer and an officer in two windows of the same browser see the same claims. To reset the demo data, run `localStorage.removeItem("claims-express.mock-db.v1")` in the browser console, or clear site data.
+- **Files:** uploads keep the file name, size and type only. The real backend will store the file.
+
+**When the backend is ready:** write `lib/api/http-api.ts` implementing the `Api` interface in `lib/api/types.ts` (one `fetch` per method), and switch `api` in `lib/api/index.ts` to it. Then replace the mock session in `lib/auth/` with the real sign-in. Pages and hooks don't change.
 
 ## Conventions
 
@@ -55,14 +82,20 @@ public/images/          Static images
 
 ## Next.js 16 notes
 
-- **Cache Components is on.** Pages are prerendered, so don't read the current time or random values during render (`new Date()`, `Math.random()`). Put them in a config value, an effect, or a component wrapped in `<Suspense>`.
+- **Cache Components is on.** Pages are prerendered, so don't read the current time or random values during render (`new Date()`, `Math.random()`). Use `useNow()` (it returns `null` on the server) or a config value.
+- **Reading the URL** (`useParams`, `usePathname`) on a page with `[id]` in it needs a `<Suspense>` boundary around that component. See `app/claims/[id]/page.tsx`.
 - **Images:** `priority` is deprecated. For the main above-the-fold image, use `loading="eager"` + `fetchPriority="high"`.
 - The docs for the installed version are in `node_modules/next/dist/docs/`. Check them before using an API you remember from older Next.js versions.
 
 ## Status
 
 - [x] Homepage / sign in (design ported from our take-home assessment), light and dark mode, responsive
-- [ ] Report an incident (`/claims/new`)
-- [ ] Claim tracker (`/claims/[id]`)
-- [ ] Officer queue and claim detail (`/officer`, `/officer/claims/[id]`)
-- [ ] Replace mock sign-in (`lib/auth/sign-in.ts`) with the backend auth endpoint
+- [x] App shell: sidebar per role, sign-in check, mobile menu
+- [x] Report an incident with document upload (`/claims/new`)
+- [x] My claims and claim tracker, reply to info requests (`/claims`, `/claims/[id]`)
+- [x] Officer queue sorted by urgency, with stats for open, unassigned and stuck claims (`/officer`)
+- [x] Approval workflow: take on, request info, approve, reject, each with a reason (`/officer/claims/[id]`)
+- [x] Users and workload (`/officer/users`)
+- [x] Bonus, mocked: AI priority and summary (`lib/claims/urgency.ts`), stuck-claims count
+- [ ] Switch `api` to the real backend (`lib/api/index.ts`), and real sign-in (`lib/auth/`)
+- [ ] Bonus: notifications when a status changes
