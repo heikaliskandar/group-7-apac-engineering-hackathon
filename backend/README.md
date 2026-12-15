@@ -65,6 +65,31 @@ The API loads that user from the `users` table. It returns **401** if the header
 - **`timeline`** lists every event, newest first: status changes, the customer's replies (`REPLY`) and photo uploads (`PHOTOS`).
 - The wording lives in `src/tracking.js`. Change the text there.
 
+### Notifications (customer)
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/me/notifications?limit=20` | What officers did on my claims, newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
+| POST | `/me/notifications/read` | Optional `{ upTo }`. Marks everything up to that time as read (send the newest item's `at`). Without a body, marks everything up to now. Returns the new `unreadCount` |
+
+```json
+{
+  "unreadCount": 2,
+  "items": [
+    {
+      "id": "5", "claimId": "3", "claimTitle": "Windscreen damage",
+      "status": "INFO_REQUESTED", "title": "More information requested",
+      "message": "Please upload a close-up photo of the crack...",
+      "actionRequired": true, "at": "2026-12-12T02:40:00.000Z", "read": false
+    }
+  ]
+}
+```
+- Notifications are built from `status_history`, so there's no separate table to keep in sync. Only **officer** actions count: the customer is never notified about their own submissions or replies.
+- `actionRequired` is true only while that info request is still open.
+- The read mark only moves forward and never goes past now. A notification that arrives while the bell is open stays unread.
+- **Frontend:** poll `GET /me/notifications` about every 30 seconds. Real-time push is out of scope.
+- Seed data: Sam has **2 unread** (officer actions on claim 3).
+
 **Photo rules:**
 - Up to **5 photos** per upload, each at most **5 MB**. A bigger file returns **413**.
 - Only real JPG, PNG and WebP images are accepted. The type is checked from the file's bytes, not its name, so a renamed file returns **400**.

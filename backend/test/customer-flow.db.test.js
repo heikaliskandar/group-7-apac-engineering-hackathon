@@ -109,8 +109,8 @@ test('tracking follows the claim from submitted to replied', { skip: !db }, asyn
   // Pretend an officer took it on and asked for info (officer API is another teammate's task).
   await db.query(
     `INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, reason, created_at) VALUES
-     ($1, 'SUBMITTED', 'IN_REVIEW', 2, 'OFFICER', NULL, now() + interval '1 second'),
-     ($1, 'IN_REVIEW', 'INFO_REQUESTED', 2, 'OFFICER', 'Which car park level?', now() + interval '2 seconds')`,
+     ($1, 'SUBMITTED', 'IN_REVIEW', 2, 'OFFICER', NULL, clock_timestamp()),
+     ($1, 'IN_REVIEW', 'INFO_REQUESTED', 2, 'OFFICER', 'Which car park level?', clock_timestamp() + interval '1 millisecond')`,
     [c.id],
   );
   await db.query(`UPDATE claims SET status = 'INFO_REQUESTED' WHERE id = $1`, [c.id]);
@@ -145,4 +145,43 @@ test('a new claim gets its summary written in the background', { skip: !db }, as
   }
   assert.equal(saved.ai_summary, 'Test summary');
   assert.equal(saved.ai_summary_source, 'AI');
+});
+
+test('notifications: only officer actions on my claims, with unread count and mark-as-read', { skip: !db }, async () => {
+  const before = (await db.query(`SELECT notifications_read_at FROM users WHERE username = 'sam'`)).rows[0].notifications_read_at;
+  const get = async () => (await app.inject({ method: 'GET', url: '/me/notifications', headers: asSam })).json();
+  try {
+    let n = await get();
+    // Never other customers' claims (seed: Alex's claims 2, 5, 6 have officer actions too), never Sam's own actions.
+    assert.ok(n.items.length > 0);
+    const owners = await db.query('SELECT DISTINCT customer_id FROM claims WHERE id = ANY($1::int[])', [n.items.map((i) => i.claimId)]);
+    assert.deepEqual(owners.rows.map((r) => r.customer_id), [1], 'only my claims');
+    assert.ok(!n.items.some((i) => i.status === 'SUBMITTED'), 'not my own submissions');
+    assert.equal(n.unreadCount, n.items.filter((i) => !i.read).length);
+
+    // Opening the bell marks everything seen up to the newest item
+    let res = await app.inject({ method: 'POST', url: '/me/notifications/read', headers: asSam, payload: { upTo: n.items[0].at } });
+    assert.equal(res.json().unreadCount, 0);
+
+    // A new officer action shows up as 1 unread
+    const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+    await db.query(
+      `INSERT INTO status_history (claim_id, from_status, to_status, actor_id, actor_role, created_at)
+       VALUES ($1, 'SUBMITTED', 'IN_REVIEW', 2, 'OFFICER', clock_timestamp())`, [c.id]);
+    n = await get();
+    assert.equal(n.unreadCount, 1);
+    assert.equal(n.items[0].claimId, c.id);
+    assert.equal(n.items[0].title, 'Officer assigned');
+    assert.equal(n.items[0].read, false);
+
+    // Marking read with an older time never moves the mark backwards
+    res = await app.inject({ method: 'POST', url: '/me/notifications/read', headers: asSam, payload: { upTo: '2020-01-01T00:00:00Z' } });
+    assert.equal(res.json().unreadCount, 1);
+
+    // Mark all read (no body)
+    res = await app.inject({ method: 'POST', url: '/me/notifications/read', headers: asSam });
+    assert.equal(res.statusCode, 200, res.body);
+  } finally {
+    await db.query(`UPDATE users SET notifications_read_at = $1 WHERE username = 'sam'`, [before]);
+  }
 });

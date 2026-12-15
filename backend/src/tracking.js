@@ -55,7 +55,8 @@ function buildSteps(status, history) {
   ];
 }
 
-function statusEvent(h) {
+// Also used by notifications, so the wording is the same in both places.
+export function statusEvent(h) {
   const base = { at: h.created_at, type: 'STATUS', status: h.to_status, actorName: h.actor_name };
   switch (h.to_status) {
     case STATUS.SUBMITTED:
