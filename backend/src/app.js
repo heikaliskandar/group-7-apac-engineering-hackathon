@@ -1,20 +1,39 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import { HttpError } from './errors.js';
+import { MAX_PHOTO_BYTES, MAX_PHOTOS_PER_UPLOAD } from './images.js';
 import claimDetailRoutes from './routes/claim-detail.js';
 import customerRoutes from './routes/customer.js';
+import customerPhotoRoutes from './routes/customer-photos.js';
 // Officer team: add `import officerRoutes from './routes/officer.js';` and register it below.
 
+const DEFAULT_UPLOADS_DIR = path.resolve(import.meta.dirname, '..', 'uploads');
+
 // Builds the app without starting it, so tests can pass in a fake database.
-export function buildApp({ db, logger = false, frontendOrigin = 'http://localhost:3000' }) {
+export function buildApp({
+  db,
+  logger = false,
+  frontendOrigin = 'http://localhost:3000',
+  uploadsDir = DEFAULT_UPLOADS_DIR,
+}) {
   const app = Fastify({ logger });
+  mkdirSync(uploadsDir, { recursive: true });
 
   app.register(cors, { origin: frontendOrigin });
+  app.register(multipart, { limits: { fileSize: MAX_PHOTO_BYTES, files: MAX_PHOTOS_PER_UPLOAD } });
+  // Uploaded photos are served at /uploads/<file>
+  app.register(fastifyStatic, { root: uploadsDir, prefix: '/uploads/' });
 
   // One place that turns errors into clear JSON responses.
   app.setErrorHandler((err, request, reply) => {
     if (err.validation) return reply.code(400).send({ error: err.message });
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message });
+    // Errors from Fastify plugins that already carry a 4xx code (e.g. 413 file too large)
+    if (err.statusCode >= 400 && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
     request.log.error(err);
     return reply.code(500).send({ error: 'Something went wrong' });
   });
@@ -22,6 +41,7 @@ export function buildApp({ db, logger = false, frontendOrigin = 'http://localhos
   app.get('/health', async () => ({ ok: true }));
   app.register(claimDetailRoutes, { db });
   app.register(customerRoutes, { db });
+  app.register(customerPhotoRoutes, { db, uploadsDir });
 
   return app;
 }
