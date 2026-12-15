@@ -1,7 +1,9 @@
-// The customer changes their own claim while it is still waiting for an officer (SUBMITTED):
-//   PATCH  /claims/:id  edit details; priority is recalculated, the edit is shown in the tracker
-//   DELETE /claims/:id  withdraw it; the claim is KEPT with status WITHDRAWN (audit trail)
-// Once an officer has picked it up, both return 409.
+// The customer changes their own claim:
+//   PATCH  /claims/:id  edit details, only while SUBMITTED (before an officer picks it up),
+//                       so the officer never reviews something that keeps changing
+//   DELETE /claims/:id  withdraw it, any time BEFORE the decision (SUBMITTED, IN_REVIEW,
+//                       INFO_REQUESTED). The claim is KEPT with status WITHDRAWN (audit trail).
+// Otherwise both return 409.
 import { summarizeClaim } from '../ai-summary.js';
 import { requireUser } from '../auth.js';
 import { CLAIM_FIELD_COLUMNS, CLAIM_FIELD_SCHEMAS, assertNotFuture, clean } from '../claim-fields.js';
