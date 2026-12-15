@@ -33,6 +33,19 @@ The API loads that user from the `users` table. It returns **401** if the header
 | GET | `/me/claims` | Their own claims, newest first |
 | POST | `/claims` | Submit a claim. Returns 201 with the claim, including its `priority` |
 | POST | `/claims/:id/replies` | `{ message }`. Answers an info request: `INFO_REQUESTED → IN_REVIEW`. Returns 409 if the claim isn't waiting for info |
+| POST | `/claims/:id/photos` | Upload photos as `multipart/form-data`, field name `photos`. Returns 201 with the claim and its `photoUrls[]` |
+| GET | `/uploads/<file>` | Download an uploaded photo (the URLs in `photoUrls`) |
+
+**Photo rules:**
+- Up to **5 photos** per upload, each at most **5 MB**. A bigger file returns **413**.
+- Only real JPG, PNG and WebP images are accepted. The type is checked from the file's bytes, not its name, so a renamed file returns **400**.
+- Files are saved under a random name in `backend/uploads/`, which git ignores.
+- Photos can be added while a claim is open, including when an officer asks for more info. A claim that is `APPROVED` or `REJECTED` returns **409**.
+- If one file in an upload is bad, none of them are saved.
+
+```bash
+curl -X POST localhost:8000/claims/3/photos -H "X-Username: sam" -F photos=@crack.jpg
+```
 
 `POST /claims` body:
 ```json

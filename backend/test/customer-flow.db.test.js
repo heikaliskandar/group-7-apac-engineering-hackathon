@@ -76,3 +76,24 @@ test('replying to an info request moves the claim back to IN_REVIEW and logs it'
   });
   assert.equal(again.statusCode, 409);
 });
+
+test('a customer can upload a photo and then download it', { skip: !db }, async () => {
+  const c = await submit({ anyoneInjured: false, carDrivable: true, damageSeverity: 'MINOR' });
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const fd = new FormData();
+  fd.append('photos', new Blob([png]), 'bumper.png');
+
+  const res = await app.inject({ method: 'POST', url: `/claims/${c.id}/photos`, headers: asSam, payload: fd });
+  assert.equal(res.statusCode, 201, res.body);
+  const [url] = res.json().photoUrls;
+  assert.match(url, /^\/uploads\/.+\.png$/);
+
+  const file = await app.inject({ method: 'GET', url });
+  assert.equal(file.statusCode, 200);
+  assert.deepEqual(file.rawPayload, png);
+
+  // Clean up the test file
+  const { unlink } = await import('node:fs/promises');
+  const path = await import('node:path');
+  await unlink(path.resolve(import.meta.dirname, '..', 'uploads', url.replace('/uploads/', '')));
+});
