@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Claims Express: report, track and resolve insurance claims">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="320" rx="16" fill="url(#bg)"/>
+  <circle cx="1180" cy="40" r="160" fill="#38bdf8" opacity="0.08"/>
+  <circle cx="1080" cy="300" r="120" fill="#818cf8" opacity="0.08"/>
+
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="72" y="92" fill="#94a3b8" font-size="18" font-weight="600" letter-spacing="3">GROUP 7 · APAC ENGINEERING HACK-A-THON</text>
+    <text x="72" y="160" fill="#f8fafc" font-size="64" font-weight="800">Claims Express</text>
+    <rect x="72" y="178" width="120" height="6" rx="3" fill="url(#accent)"/>
+    <text x="72" y="222" fill="#cbd5e1" font-size="24">Report an incident, track it like a parcel, resolve it fast.</text>
+
+    <!-- status flow -->
+    <g font-size="15" font-weight="600">
+      <rect x="72" y="250" width="118" height="34" rx="17" fill="#334155"/>
+      <text x="131" y="272" fill="#e2e8f0" text-anchor="middle">Submitted</text>
+      <text x="204" y="272" fill="#64748b" text-anchor="middle">→</text>
+
+      <rect x="218" y="250" width="118" height="34" rx="17" fill="#1d4ed8"/>
+      <text x="277" y="272" fill="#eff6ff" text-anchor="middle">In Review</text>
+      <text x="350" y="272" fill="#64748b" text-anchor="middle">⇄</text>
+
+      <rect x="364" y="250" width="150" height="34" rx="17" fill="#b45309"/>
+      <text x="439" y="272" fill="#fffbeb" text-anchor="middle">Info Requested</text>
+      <text x="528" y="272" fill="#64748b" text-anchor="middle">→</text>
+
+      <rect x="542" y="250" width="112" height="34" rx="17" fill="#15803d"/>
+      <text x="598" y="272" fill="#f0fdf4" text-anchor="middle">Approved</text>
+      <text x="668" y="272" fill="#64748b" text-anchor="middle">/</text>
+
+      <rect x="682" y="250" width="112" height="34" rx="17" fill="#b91c1c"/>
+      <text x="738" y="272" fill="#fef2f2" text-anchor="middle">Rejected</text>
+    </g>
+  </g>
+</svg>
