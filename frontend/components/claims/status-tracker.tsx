@@ -16,21 +16,30 @@ function lastReached(claim: ClaimDetail, status: ClaimStatus): string | undefine
   return claim.history.findLast((entry) => entry.toStatus === status)?.createdAt;
 }
 
-/** The tracker steps, in the customer's words. "We need your answer" only appears if it happened. */
+const FINAL_LABEL: Partial<Record<ClaimStatus, string>> = {
+  APPROVED: "Approved",
+  REJECTED: "Not approved",
+  WITHDRAWN: "Withdrawn",
+};
+
+/**
+ * The tracker steps, in the customer's words. "We need your answer" only appears if it happened,
+ * and a claim withdrawn before review goes straight from "Received" to "Withdrawn".
+ */
 export function trackerSteps(claim: ClaimDetail): Step[] {
   const { status } = claim;
-  const decided = status === "APPROVED" || status === "REJECTED";
+  const decided = status in FINAL_LABEL;
   const reviewStarted = claim.history.find((entry) => entry.toStatus === "IN_REVIEW")?.createdAt;
   const infoAskedAt = lastReached(claim, "INFO_REQUESTED");
 
-  const steps: Step[] = [
-    { label: "Received", state: "done", at: claim.createdAt },
-    {
+  const steps: Step[] = [{ label: "Received", state: "done", at: claim.createdAt }];
+  if (status !== "WITHDRAWN" || reviewStarted) {
+    steps.push({
       label: "Being reviewed",
       state: status === "IN_REVIEW" ? "current" : reviewStarted ? "done" : "upcoming",
       at: reviewStarted,
-    },
-  ];
+    });
+  }
 
   if (infoAskedAt) {
     steps.push({
@@ -41,7 +50,7 @@ export function trackerSteps(claim: ClaimDetail): Step[] {
   }
 
   steps.push({
-    label: status === "APPROVED" ? "Approved" : status === "REJECTED" ? "Not approved" : "Decision",
+    label: FINAL_LABEL[status] ?? "Decision",
     state: decided ? "done" : "upcoming",
     at: decided ? claim.updatedAt : undefined,
   });

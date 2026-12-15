@@ -10,6 +10,8 @@ import { profileUpdateSchema, type Profile, type Role } from "@/lib/users/types"
 import { ApiError } from "../api-error";
 import type { Api } from "../types";
 import { nextId, readDb, writeDb, type MockDb } from "./mock-db";
+import { DEMO_PASSWORD } from "@/lib/auth/demo-accounts";
+import { notificationsFor } from "@/lib/notifications/messages";
 import { findMockUser } from "./mock-users";
 import { readAsStoredUrl } from "./mock-upload";
 
@@ -23,11 +25,14 @@ const LATENCY_MS = process.env.NODE_ENV === "test" ? 0 : 250;
  * (officer actions, uploads, profile edits, users list) work here so the UI can be finished.
  */
 export const mockApi: Api = {
-  async identify(username) {
+  async signIn(username, password) {
     await delay();
-    const user = findMockUser(username, readDb().users);
-    return user ? { id: user.id, role: user.role, fullName: user.fullName } : null;
+    // Every demo account shares one password, like database/02-seed.sql.
+    const user = password === DEMO_PASSWORD ? findMockUser(username, readDb().users) : undefined;
+    return user ? { identity: { id: user.id, role: user.role, fullName: user.fullName } } : null;
   },
+
+  async signOut() {},
 
   async getProfile() {
     await delay();
@@ -146,6 +151,22 @@ export const mockApi: Api = {
     return claim;
   },
 
+  async withdrawClaim(id, reason) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    const claim = findVisibleClaim(db, id, user);
+    if (!availableActions(claim, user).includes("WITHDRAW")) {
+      throw new ApiError(
+        409,
+        "A decision has already been made on this claim, so it can't be withdrawn. Refresh to see the latest.",
+      );
+    }
+    addHistory(db, claim, "WITHDRAWN", user, new Date().toISOString(), reason?.trim() || undefined);
+    writeDb(db);
+    return claim;
+  },
+
   async performAction(id, input) {
     await delay();
     const db = readDb();
@@ -175,6 +196,33 @@ export const mockApi: Api = {
     currentUser(readDb());
     const url = await readAsStoredUrl(file, options);
     return { url, name: file.name, size: file.size, type: file.type };
+  },
+
+  async getNotifications() {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    const items = notificationsFor(
+      db.claims.filter((claim) => claim.customerId === user.id),
+      db.notificationsReadAt?.[user.id] ?? null,
+    );
+    return { unreadCount: items.filter((item) => !item.read).length, items: items.slice(0, 20) };
+  },
+
+  async markNotificationsRead(upTo) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db, "CUSTOMER");
+    // Like the backend: never move the mark backwards, and never past now.
+    const now = new Date().toISOString();
+    const target = upTo && upTo < now ? upTo : now;
+    const current = db.notificationsReadAt?.[user.id];
+    db.notificationsReadAt = {
+      ...db.notificationsReadAt,
+      [user.id]: current && current > target ? current : target,
+    };
+    writeDb(db);
+    return { unreadCount: (await this.getNotifications()).unreadCount };
   },
 
   async listUsers() {

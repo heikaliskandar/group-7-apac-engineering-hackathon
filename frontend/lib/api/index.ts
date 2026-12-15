@@ -10,5 +10,12 @@ export const API_MODE = process.env.NEXT_PUBLIC_API_MODE === "http" ? "http" : "
 
 export const api: Api = API_MODE === "http" ? httpApi : mockApi;
 
-export type { Api, ClaimQuery, Identity, OfficerActionInput, UploadOptions } from "./types";
+export type {
+  Api,
+  ClaimQuery,
+  Identity,
+  OfficerActionInput,
+  SignedIn,
+  UploadOptions,
+} from "./types";
 export { ApiError, errorMessage } from "./api-error";

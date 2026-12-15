@@ -317,7 +317,11 @@ export function WizardScreen({
           <FileUpload
             files={documents}
             upload={(file, options) => api.uploadFile(file, options)}
-            onAdd={(file) => setValue("documents", [...getValues("documents"), file])}
+            onAdd={(file) => {
+              const current = getValues("documents");
+              if (current.some((existing) => existing.url === file.url)) return;
+              setValue("documents", [...current, file]);
+            }}
             onRemove={(url) =>
               setValue(
                 "documents",

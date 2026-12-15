@@ -211,7 +211,11 @@ export function DecisionPanel({
         </p>
       )}
       {isClosed(claim.status) && !done && (
-        <p className="text-muted">This claim is closed. Decisions are final.</p>
+        <p className="text-muted">
+          {claim.status === "WITHDRAWN"
+            ? "The customer withdrew this claim, so no decision is needed."
+            : "This claim is closed. Decisions are final."}
+        </p>
       )}
 
       <Modal

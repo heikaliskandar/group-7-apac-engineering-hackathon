@@ -57,6 +57,15 @@ export function useReplyToClaim(claimId: string) {
   });
 }
 
+/** The customer withdraws a claim before the decision. */
+export function useWithdrawClaim(claimId: string) {
+  const onChanged = useOnClaimChanged();
+  return useMutation({
+    mutationFn: (reason?: string) => api.withdrawClaim(claimId, reason),
+    onSuccess: onChanged,
+  });
+}
+
 /** Take on, request info, approve or reject. */
 export function useClaimAction(claimId: string) {
   const onChanged = useOnClaimChanged();

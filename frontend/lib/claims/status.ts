@@ -4,6 +4,7 @@ import {
   FileSearch,
   Inbox,
   MessageCircleQuestion,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import type { BadgeTone } from "@/components/ui/badge";
@@ -59,6 +60,13 @@ export const STATUS_META: Record<ClaimStatus, StatusMeta> = {
     label: { customer: "Not approved", officer: "Rejected" },
     customerMessage: "Your claim wasn't approved. The reason is shown below.",
   },
+  WITHDRAWN: {
+    tone: "neutral",
+    icon: Undo2,
+    label: { customer: "Withdrawn", officer: "Withdrawn" },
+    customerMessage:
+      "You withdrew this claim, so it won't be reviewed. You can report a new incident at any time.",
+  },
 };
 
 /** The status label for this audience, e.g. "Being reviewed" (customer) or "In review" (officer). */
@@ -88,5 +96,7 @@ export function officerStatusLine(
       return "Closed: approved";
     case "REJECTED":
       return "Closed: rejected";
+    case "WITHDRAWN":
+      return "Closed: the customer withdrew it";
   }
 }

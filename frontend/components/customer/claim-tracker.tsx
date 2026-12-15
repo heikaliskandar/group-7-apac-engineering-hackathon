@@ -9,10 +9,12 @@ import { DetailSkeleton, ErrorCard } from "@/components/claims/query-state";
 import { ReplyForm } from "@/components/claims/reply-form";
 import { StatusCard } from "@/components/claims/status-card";
 import { StatusTracker } from "@/components/claims/status-tracker";
+import { WithdrawClaim } from "@/components/claims/withdraw-claim";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { useClaim } from "@/hooks/use-claims";
 import { formatReference } from "@/lib/claims/reference";
+import { isClosed } from "@/lib/claims/workflow";
 import { ROUTES } from "@/lib/site";
 
 /** The customer's "parcel tracker" for one claim: where it is, and the one thing to do next. */
@@ -49,6 +51,7 @@ export function ClaimTracker() {
         <aside aria-label="Status and history" className="flex min-w-0 flex-col gap-5">
           <StatusCard claim={claim} audience="customer" />
           <ClaimTimeline claim={claim} audience="customer" />
+          {!isClosed(claim.status) && <WithdrawClaim claim={claim} />}
         </aside>
       </div>
     </>

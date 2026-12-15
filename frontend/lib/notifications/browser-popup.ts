@@ -16,5 +16,8 @@ export async function enableBrowserPopups(): Promise<NotificationPermission | "u
 /** Shows the pop-up if allowed. Fails silently otherwise: the in-app bell and toast still work. */
 export function showBrowserPopup(notification: AppNotification): void {
   if (!browserPopupsSupported() || Notification.permission !== "granted") return;
-  new Notification(notification.title, { body: notification.body, tag: notification.id });
+  new Notification(notification.title, {
+    body: notification.message || notification.claimTitle,
+    tag: notification.id,
+  });
 }

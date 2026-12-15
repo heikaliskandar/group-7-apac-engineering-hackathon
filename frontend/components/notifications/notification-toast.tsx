@@ -1,10 +1,12 @@
 "use client";
 
 import { X } from "lucide-react";
+import Link from "next/link";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { AppNotification } from "@/lib/notifications/types";
+import { ROUTES } from "@/lib/site";
 
 const TOAST_MS = 6000;
 
@@ -40,12 +42,18 @@ function Toast({ toast, onDismiss }: { toast: AppNotification; onDismiss: (id: s
     <div
       className={cn(
         "flex items-start gap-2 rounded-card border border-border bg-surface p-4 shadow-card",
-        toast.actionNeeded && "border-l-4 border-l-warning",
+        toast.actionRequired && "border-l-4 border-l-warning",
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-heading">{toast.title}</p>
-        <p className="mt-0.5 text-muted">{toast.body}</p>
+        <Link
+          href={ROUTES.claim(toast.claimId)}
+          onClick={() => onDismiss(toast.id)}
+          className="font-semibold text-heading underline-offset-2 hover:underline"
+        >
+          {toast.title}
+        </Link>
+        <p className="mt-0.5 wrap-anywhere text-muted">{toast.message || toast.claimTitle}</p>
       </div>
       <Button
         variant="ghost"
