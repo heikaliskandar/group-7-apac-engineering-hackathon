@@ -34,8 +34,8 @@ const replySchema = {
 export default async function customerRoutes(app, { db, summarize }) {
   const customerOnly = requireUser(db, 'CUSTOMER');
 
-  // The signed-in customer's personal details, used to pre-fill the claim form.
-  app.get('/me', { preHandler: customerOnly }, async (request) => toProfile(request.user));
+  // The signed-in user's details: pre-fills the customer's claim form, and the officer's profile page.
+  app.get('/me', { preHandler: requireUser(db) }, async (request) => toProfile(request.user));
 
   // The signed-in customer's own claims, newest first.
   app.get('/me/claims', { preHandler: customerOnly }, async (request) => {

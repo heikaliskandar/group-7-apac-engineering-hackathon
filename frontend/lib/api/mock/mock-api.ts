@@ -11,7 +11,8 @@ import { ApiError } from "../api-error";
 import type { Api } from "../types";
 import { nextId, readDb, writeDb, type MockDb } from "./mock-db";
 import { DEMO_PASSWORD } from "@/lib/auth/demo-accounts";
-import { notificationsFor } from "@/lib/notifications/messages";
+import { notificationsFor, officerNotificationsFor } from "@/lib/notifications/messages";
+import type { AppNotification } from "@/lib/notifications/types";
 import { findMockUser } from "./mock-users";
 import { readAsStoredUrl } from "./mock-upload";
 
@@ -201,18 +202,14 @@ export const mockApi: Api = {
   async getNotifications() {
     await delay();
     const db = readDb();
-    const user = currentUser(db, "CUSTOMER");
-    const items = notificationsFor(
-      db.claims.filter((claim) => claim.customerId === user.id),
-      db.notificationsReadAt?.[user.id] ?? null,
-    );
+    const items = notificationFeed(db, currentUser(db));
     return { unreadCount: items.filter((item) => !item.read).length, items: items.slice(0, 20) };
   },
 
   async markNotificationsRead(upTo) {
     await delay();
     const db = readDb();
-    const user = currentUser(db, "CUSTOMER");
+    const user = currentUser(db);
     // Like the backend: never move the mark backwards, and never past now.
     const now = new Date().toISOString();
     const target = upTo && upTo < now ? upTo : now;
@@ -222,6 +219,21 @@ export const mockApi: Api = {
       [user.id]: current && current > target ? current : target,
     };
     writeDb(db);
+    return { unreadCount: (await this.getNotifications()).unreadCount };
+  },
+
+  async markNotificationRead(id) {
+    await delay();
+    const db = readDb();
+    const user = currentUser(db);
+    // Like the backend: only the user's own notifications.
+    const exists = notificationFeed(db, user).some((item) => item.id === id);
+    if (!exists) throw new ApiError(404, `Notification ${id} not found`);
+    const current = db.notificationReadIds?.[user.id] ?? [];
+    if (!current.includes(id)) {
+      db.notificationReadIds = { ...db.notificationReadIds, [user.id]: [...current, id] };
+      writeDb(db);
+    }
     return { unreadCount: (await this.getNotifications()).unreadCount };
   },
 
@@ -290,4 +302,21 @@ function parseOr400<T>(schema: z.ZodType<T>, value: unknown): T {
 
 function delay(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
+}
+
+/**
+ * Everyone's notifications, newest first, like GET /me/notifications: customers hear about
+ * officer actions on their claims; officers about customer actions on claims assigned to
+ * them or not taken yet.
+ */
+function notificationFeed(db: MockDb, user: { id: string; role: Role }): AppNotification[] {
+  const readAt = db.notificationsReadAt?.[user.id] ?? null;
+  const readIds = db.notificationReadIds?.[user.id] ?? [];
+  return user.role === "OFFICER"
+    ? officerNotificationsFor(user.id, db.claims, readAt, readIds)
+    : notificationsFor(
+        db.claims.filter((claim) => claim.customerId === user.id),
+        readAt,
+        readIds,
+      );
 }

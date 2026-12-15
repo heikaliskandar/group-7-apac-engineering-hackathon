@@ -174,6 +174,18 @@ test('notifications: only officer actions on my claims, with unread count and ma
     assert.equal(n.items[0].title, 'Officer assigned');
     assert.equal(n.items[0].read, false);
 
+    // Opening that one notification marks just it read (and twice is still once)
+    for (let i = 0; i < 2; i++) {
+      res = await app.inject({ method: 'POST', url: `/me/notifications/${n.items[0].id}/read`, headers: asSam });
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(res.json().unreadCount, 0);
+    }
+    assert.equal((await get()).items[0].read, true);
+    // Someone else's or an unknown notification is "not found"
+    res = await app.inject({ method: 'POST', url: '/me/notifications/999999/read', headers: asSam });
+    assert.equal(res.statusCode, 404);
+    await db.query('DELETE FROM notification_reads WHERE history_id = $1', [Number(n.items[0].id)]);
+
     // Marking read with an older time never moves the mark backwards
     res = await app.inject({ method: 'POST', url: '/me/notifications/read', headers: asSam, payload: { upTo: '2020-01-01T00:00:00Z' } });
     assert.equal(res.json().unreadCount, 1);

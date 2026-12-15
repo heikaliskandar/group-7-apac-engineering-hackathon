@@ -42,7 +42,7 @@ Authorization: Bearer <token>
 ### Customer (claimant): `src/routes/customer.js`
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/me` | Signed-in customer's personal details, **used to pre-fill the claim form** |
+| GET | `/me` | Signed-in user's personal details, **used to pre-fill the claim form** (officers get theirs too) |
 | GET | `/me/claims` | Their own claims, newest first |
 | POST | `/claims` | Submit a claim. Returns 201 with the claim, including its `priority` |
 | PATCH | `/claims/:id` | **Edit** the claim: send only the fields to change (same rules as submit). **Only while `SUBMITTED`**, otherwise 409. The priority is recalculated, the AI summary is rewritten, and the edit appears in the tracker |
@@ -80,11 +80,12 @@ Authorization: Bearer <token>
 - **`timeline`** lists every event, newest first: status changes, the customer's replies (`REPLY`) and photo uploads (`PHOTOS`).
 - The wording lives in `src/tracking.js`. Change the text there.
 
-### Notifications (customer)
+### Notifications (customers and officers)
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/me/notifications?limit=20` | What officers did on my claims, newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
+| GET | `/me/notifications?limit=20` | Customers: what officers did on my claims. Officers: what customers did on claims assigned to me or not taken yet. Newest first, plus `unreadCount` for the bell badge. `limit` can be 1–50 |
 | POST | `/me/notifications/read` | Optional `{ upTo }`. Marks everything up to that time as read (send the newest item's `at`). Without a body, marks everything up to now. Returns the new `unreadCount` |
+| POST | `/me/notifications/:id/read` | Marks one notification as read (when the customer opens it). Returns the new `unreadCount`. 404 if it isn't one of my notifications |
 
 ```json
 {
@@ -99,11 +100,13 @@ Authorization: Bearer <token>
   ]
 }
 ```
-- Notifications are built from `status_history`, so there's no separate table to keep in sync. Only **officer** actions count: the customer is never notified about their own submissions or replies.
-- `actionRequired` is true only while that info request is still open.
+- Notifications are built from `status_history`, so there's no separate table to keep in sync. Nobody is notified about their own actions.
+- **Customers** get officer actions on their claims: officer assigned, more information requested, approved, not approved.
+- **Officers** get customer actions: `New claim` (`New high-priority claim` for HIGH), `Customer replied` (the message is the customer's answer) and `Claim withdrawn` (with the reason). They go to the claim's assigned officer, or to **every** officer while nobody has taken it. For officers, `status` is the claim's current status.
+- `actionRequired` (customers): true while that info request is still open. (Officers): a new claim nobody has taken yet, or a reply still waiting for the officer's next step.
 - The read mark only moves forward and never goes past now. A notification that arrives while the bell is open stays unread.
 - **Frontend:** poll `GET /me/notifications` about every 30 seconds. Real-time push is out of scope.
-- Seed data: Sam has **2 unread** (officer actions on claim 3).
+- Seed data: Sam has **2 unread** (officer actions on claim 3); each officer has **1 unread** (Sam's new claim 1).
 
 **Photo rules:**
 - Up to **5 photos** per upload, each at most **5 MB**. A bigger file returns **413**.
@@ -152,7 +155,9 @@ Sign in as an officer (`officer1` or `officer2`) and send the session token. Cus
 | GET | `/claims?sort=urgency&status=` | The queue: HIGH priority first, then oldest first. `status` is optional. **`WITHDRAWN` claims are hidden** unless you ask for `?status=WITHDRAWN` |
 | GET | `/claims/:id` | The full claim with `history[]` (shared endpoint, above) |
 | POST | `/claims/:id/assign` | `SUBMITTED → IN_REVIEW`, and assigns the calling officer |
-| POST | `/claims/:id/transition` | `{ "to": "INFO_REQUESTED" \| "APPROVED" \| "REJECTED", "reason": "..." }`. The reason is required |
+| POST | `/claims/:id/transition` | `{ "to": "INFO_REQUESTED" \| "APPROVED" \| "REJECTED", "reason": "..." }`. The reason is required. **Only the assigned officer** can do this (403 otherwise) |
+| GET | `/users` | Everyone in the system, for the officers' users page |
+| GET | `/me` | Also works for officers: their own details (shared with the customer endpoint) |
 
 - Impossible moves return 409. `IN_REVIEW` can only be set by assign or by the customer's reply.
 - **Officers can't choose `WITHDRAWN`** (400). Only the customer can withdraw, from `SUBMITTED`, `IN_REVIEW` or `INFO_REQUESTED`. The history shows who withdrew it and why.

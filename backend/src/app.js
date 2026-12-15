@@ -12,7 +12,7 @@ import customerRoutes from './routes/customer.js';
 import customerClaimChangeRoutes from './routes/customer-claim-changes.js';
 import customerPhotoRoutes from './routes/customer-photos.js';
 import customerTrackingRoutes from './routes/customer-tracking.js';
-import customerNotificationRoutes from './routes/customer-notifications.js';
+import notificationRoutes from './routes/notifications.js';
 import officerRoutes from './routes/officer.js';
 
 const DEFAULT_UPLOADS_DIR = path.resolve(import.meta.dirname, '..', 'uploads');
@@ -54,7 +54,7 @@ export function buildApp({
   app.register(customerClaimChangeRoutes, { db, summarize });
   app.register(customerPhotoRoutes, { db, uploadsDir });
   app.register(customerTrackingRoutes, { db });
-  app.register(customerNotificationRoutes, { db });
+  app.register(notificationRoutes, { db });
   app.register(officerRoutes, { db });
 
   return app;

@@ -160,8 +160,7 @@ function ShellLayout({
             <Logo variant="onLight" className="ml-1 text-lg text-heading lg:hidden" />
             <span className="flex-1" />
             <ThemeToggle />
-            {/* Only customers get notifications from the backend so far. */}
-            {user?.role === "CUSTOMER" && <NotificationBell />}
+            {user && <NotificationBell />}
             {user && (
               <Link
                 href={ROUTES.profile}

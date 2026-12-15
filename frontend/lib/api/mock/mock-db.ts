@@ -20,6 +20,8 @@ export interface MockDb {
   nextRowId: number;
   /** Per customer id: notifications up to this time count as read. */
   notificationsReadAt?: Record<string, string>;
+  /** Per customer id: notifications opened one by one (history entry ids). */
+  notificationReadIds?: Record<string, string[]>;
 }
 
 export function readDb(): MockDb {
@@ -27,11 +29,17 @@ export function readDb(): MockDb {
   if (saved) return JSON.parse(saved) as MockDb;
 
   const users = MOCK_USERS.map((user) => ({ ...user }));
+  const now = new Date();
+  // Like the database seed: officers last checked a day ago, so only newer updates are unread.
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const fresh: MockDb = {
     users,
-    claims: createSeedClaims(new Date(), users),
+    claims: createSeedClaims(now, users),
     nextClaimId: FIRST_FREE_ID,
     nextRowId: 1000,
+    notificationsReadAt: Object.fromEntries(
+      users.filter((user) => user.role === "OFFICER").map((user) => [user.id, dayAgo]),
+    ),
   };
   writeDb(fresh);
   return fresh;

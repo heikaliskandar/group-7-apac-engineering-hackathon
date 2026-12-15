@@ -2,6 +2,8 @@ import { z } from "zod";
 import { endSession, getSession } from "@/lib/auth/session";
 import { fileProblem } from "@/lib/claims/documents";
 import { claimDetailSchema, claimSchema, type ClaimDetail } from "@/lib/claims/types";
+import { compareByUrgency } from "@/lib/claims/urgency";
+import { ACTION_TARGET } from "@/lib/claims/workflow";
 import { notificationFeedSchema } from "@/lib/notifications/types";
 import { profileSchema, roleSchema } from "@/lib/users/types";
 import { ApiError } from "./api-error";
@@ -9,8 +11,8 @@ import type { Api } from "./types";
 
 /**
  * The real backend (backend/README.md). Turn it on with NEXT_PUBLIC_API_MODE=http.
- * Endpoints the backend hasn't built yet (officer side, profile edits) answer 501, so those
- * pages show a clear message instead of breaking. Use the mock (the default) to demo the officer side.
+ * Endpoints the backend hasn't built yet (profile edits) answer 501, so that page shows a clear
+ * message instead of breaking.
  *
  * Signing in (POST /auth/login) gives a session token, sent as `Authorization: Bearer <token>`.
  * Without a token we fall back to the `X-Username` header, which the backend accepts only when
@@ -123,14 +125,22 @@ export const httpApi: Api = {
     await request("/auth/logout", z.unknown(), { method: "POST" }).catch(() => {});
   },
 
-  async getProfile() {
-    if (getSession()?.role === "OFFICER") notBuiltYet("The officer profile");
-    return request("/me", profileSchema);
-  },
+  getProfile: () => request("/me", profileSchema),
   updateProfile: async () => notBuiltYet("Saving your details"),
 
   listMyClaims: () => request("/me/claims", z.array(claimSchema)),
-  listClaims: async () => notBuiltYet("The claims queue"),
+  async listClaims(query = {}) {
+    // The backend filters by one status at most, so filter and sort here, like the mock does
+    // (most urgent first: stuck claims, then HIGH priority, then oldest).
+    const claims = await request("/claims", z.array(claimSchema));
+    return claims
+      .filter(
+        (claim) =>
+          (!query.statuses || query.statuses.includes(claim.status)) &&
+          (!query.assignedOfficerId || claim.assignedOfficerId === query.assignedOfficerId),
+      )
+      .sort(compareByUrgency);
+  },
   getClaim: (id) => claimDetail(`/claims/${encodeURIComponent(id)}`),
 
   async createClaim({ photoUrls = [], ...input }) {
@@ -176,7 +186,15 @@ export const httpApi: Api = {
       method: "DELETE",
       body: reason?.trim() ? { reason: reason.trim() } : undefined,
     }),
-  performAction: async () => notBuiltYet("Approving and rejecting claims"),
+  performAction(id, input) {
+    const claimPath = `/claims/${encodeURIComponent(id)}`;
+    // Taking a claim on is its own endpoint; the decisions all go through /transition.
+    if (input.action === "TAKE_ON") return claimDetail(`${claimPath}/assign`, { method: "POST" });
+    return claimDetail(`${claimPath}/transition`, {
+      method: "POST",
+      body: { to: ACTION_TARGET[input.action], reason: input.reason.trim() },
+    });
+  },
 
   async uploadFile(file, { onProgress, signal } = {}) {
     if (signal?.aborted) throw new ApiError(499, "Upload cancelled.");
@@ -193,6 +211,12 @@ export const httpApi: Api = {
       method: "POST",
       body: upTo ? { upTo } : undefined,
     }),
+  markNotificationRead: (id) =>
+    request(
+      `/me/notifications/${encodeURIComponent(id)}/read`,
+      z.object({ unreadCount: z.number() }),
+      { method: "POST" },
+    ),
 
-  listUsers: async () => notBuiltYet("The users list"),
+  listUsers: () => request("/users", z.array(profileSchema)),
 };

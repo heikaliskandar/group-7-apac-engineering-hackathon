@@ -92,3 +92,65 @@ test('officers cannot withdraw a claim (only the customer can) and withdrawn cla
   const withdrawn = (await app.inject({ method: 'GET', url: '/claims?status=WITHDRAWN', headers: asOfficer })).json();
   assert.ok(withdrawn.some((x) => x.id === c.id), 'but can be found with ?status=WITHDRAWN');
 });
+
+test('officers can read their own details and the users list; customers cannot list users', { skip: !db }, async () => {
+  const me = await app.inject({ method: 'GET', url: '/me', headers: asOfficer });
+  assert.equal(me.statusCode, 200);
+  assert.equal(me.json().role, 'OFFICER');
+
+  const users = await app.inject({ method: 'GET', url: '/users', headers: asOfficer });
+  assert.equal(users.statusCode, 200);
+  assert.ok(users.json().some((u) => u.username === 'sam'));
+  assert.ok(users.json().every((u) => !('password_hash' in u) && !('passwordHash' in u)));
+
+  assert.equal((await app.inject({ method: 'GET', url: '/users', headers: asSam })).statusCode, 403);
+});
+
+test('officer notifications: new claims go to every officer, then only to the one who took it', { skip: !db }, async () => {
+  const feed = async (who) =>
+    (await app.inject({ method: 'GET', url: '/me/notifications?limit=50', headers: { 'x-username': who } })).json();
+  const c = await submit({ anyoneInjured: true, carDrivable: true, damageSeverity: 'MINOR' });
+
+  // Not taken yet: both officers hear about it, flagged as needing action.
+  for (const who of ['officer1', 'officer2']) {
+    const item = (await feed(who)).items.find((i) => i.claimId === String(c.id));
+    assert.ok(item, `${who} sees the new claim`);
+    assert.equal(item.title, 'New high-priority claim');
+    assert.equal(item.actionRequired, true);
+    assert.equal(item.read, false);
+  }
+  // Customers never see their own actions; officers never see officer actions.
+  assert.ok(!(await feed('sam')).items.some((i) => i.claimId === String(c.id) && i.title.startsWith('New')));
+
+  // Officer Lee takes it: Officer Wong stops hearing about it.
+  await officerPost(`/claims/${c.id}/assign`);
+  assert.ok(!(await feed('officer2')).items.some((i) => i.claimId === String(c.id)));
+
+  // Lee asks a question and Sam answers: Lee is told, with Sam's answer.
+  await officerPost(`/claims/${c.id}/transition`, { to: 'INFO_REQUESTED', reason: 'Need a photo' });
+  await app.inject({ method: 'POST', url: `/claims/${c.id}/replies`, headers: asSam, payload: { message: 'Photo attached.' } });
+  let lee = await feed('officer1');
+  const replied = lee.items[0];
+  assert.equal(replied.claimId, String(c.id));
+  assert.equal(replied.title, 'Customer replied');
+  assert.equal(replied.message, 'Photo attached.');
+  assert.equal(replied.actionRequired, true);
+
+  // Opening it marks just that one read.
+  const res = await app.inject({ method: 'POST', url: `/me/notifications/${replied.id}/read`, headers: asOfficer });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.equal(res.json().unreadCount, lee.unreadCount - 1);
+  lee = await feed('officer1');
+  assert.equal(lee.items.find((i) => i.id === replied.id).read, true);
+
+  // Officer Wong can't mark Lee's notification read.
+  const other = await app.inject({ method: 'POST', url: `/me/notifications/${replied.id}/read`, headers: { 'x-username': 'officer2' } });
+  assert.equal(other.statusCode, 404);
+
+  // Sam withdraws: Lee is told why.
+  await app.inject({ method: 'DELETE', url: `/claims/${c.id}`, headers: asSam, payload: { reason: 'Settled privately' } });
+  const withdrawn = (await feed('officer1')).items[0];
+  assert.equal(withdrawn.title, 'Claim withdrawn');
+  assert.equal(withdrawn.message, 'Sam Tan withdrew this claim: Settled privately');
+  assert.equal(withdrawn.status, 'WITHDRAWN');
+});

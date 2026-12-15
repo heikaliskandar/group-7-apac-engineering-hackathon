@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useNotifications } from "@/hooks/use-notifications";
 import { formatReference } from "@/lib/claims/reference";
 import { cn } from "@/lib/cn";
@@ -14,13 +15,28 @@ import { ROUTES } from "@/lib/site";
 import { NotificationToasts } from "./notification-toast";
 
 /**
- * The customer's notification bell for the top bar: what officers did on their claims
+ * The notification bell for the top bar. Customers see what officers did on their claims;
+ * officers see what customers did on claims assigned to them or not taken yet
  * (GET /me/notifications, checked every 30 seconds). It owns its dropdown, its toasts
  * and the browser pop-up permission. Each item links to its claim.
  */
 export function NotificationBell({ className }: { className?: string }) {
-  const { items, toasts, unreadCount, isError, markAllRead, isMarkingRead, dismissToast } =
-    useNotifications();
+  const {
+    items,
+    toasts,
+    unreadCount,
+    isError,
+    markAllRead,
+    markOneRead,
+    isMarkingRead,
+    dismissToast,
+  } = useNotifications();
+  const current = useCurrentUser();
+  // Officers open claims in their own workspace.
+  const claimHref =
+    current.status === "signed-in" && current.user.role === "OFFICER"
+      ? ROUTES.officerClaim
+      : ROUTES.claim;
   const [open, setOpen] = useState(false);
   // Only shown inside the dropdown, which never renders on the server, so reading
   // the browser permission here cannot cause a hydration mismatch.
@@ -97,7 +113,15 @@ export function NotificationBell({ className }: { className?: string }) {
           ) : (
             <ul className="max-h-96 divide-y divide-border overflow-y-auto">
               {items.map((item) => (
-                <NotificationItem key={item.id} item={item} onOpen={() => setOpen(false)} />
+                <NotificationItem
+                  key={item.id}
+                  item={item}
+                  href={claimHref(item.claimId)}
+                  onOpen={() => {
+                    if (!item.read) markOneRead(item.id);
+                    setOpen(false);
+                  }}
+                />
               ))}
             </ul>
           )}
@@ -112,16 +136,29 @@ export function NotificationBell({ className }: { className?: string }) {
         </div>
       )}
 
-      <NotificationToasts toasts={toasts} onDismiss={dismissToast} />
+      <NotificationToasts
+        toasts={toasts}
+        claimHref={claimHref}
+        onDismiss={dismissToast}
+        onOpen={markOneRead}
+      />
     </div>
   );
 }
 
-function NotificationItem({ item, onOpen }: { item: AppNotification; onOpen: () => void }) {
+function NotificationItem({
+  item,
+  href,
+  onOpen,
+}: {
+  item: AppNotification;
+  href: string;
+  onOpen: () => void;
+}) {
   return (
     <li>
       <Link
-        href={ROUTES.claim(item.claimId)}
+        href={href}
         onClick={onOpen}
         className={cn("flex gap-3 px-4 py-3 hover:bg-surface-2", !item.read && "bg-primary-soft")}
       >

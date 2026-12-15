@@ -62,11 +62,12 @@ public/images/                Static images
 
 Pages use the hooks in `hooks/use-claims.ts`, which call `api` from `lib/api/index.ts`. That is one of two implementations of the `Api` interface in `lib/api/types.ts`:
 
-- **Mock (the default):** `lib/api/mock/` plays the backend in the browser, with the same rules (409 for a status change that isn't allowed, 404 for someone else's claim, 400 for a missing reason). Data is saved in `localStorage`, so a customer and an officer in two windows see the same claims. Use it to demo the officer side.
+- **Mock (the default):** `lib/api/mock/` plays the backend in the browser, with the same rules (409 for a status change that isn't allowed, 404 for someone else's claim, 400 for a missing reason). Data is saved in `localStorage`, so a customer and an officer in two windows see the same claims.
 - **Real backend:** set `NEXT_PUBLIC_API_MODE=http` (and `NEXT_PUBLIC_API_URL` if the API isn't on `http://localhost:8000`) in `.env.local`, then restart `npm run dev`. `lib/api/http-api.ts` calls the endpoints in `backend/README.md`.
   - **Sign-in:** `POST /auth/login` gives a session token, sent as `Authorization: Bearer`. When it expires (8 hours), the app signs out and goes back to the sign-in page. Every demo account's password is `password`.
   - **Photos:** picked in the wizard, then sent to `POST /claims/:id/photos` right after the claim is saved. JPG, PNG or WebP, up to 5 MB each.
-  - **Not in the backend yet:** the officer side (queue, decisions), profile edits and the users list show a "not available yet" message.
+  - **Officers:** the queue (`GET /claims`), taking a claim on (`/assign`), asking for information, approving and rejecting (`/transition`, assigned officer only), their profile and the users list all use the backend.
+  - **Not in the backend yet:** saving profile edits shows a "not available yet" message.
 
 ## Conventions
 
@@ -97,5 +98,5 @@ Pages use the hooks in `hooks/use-claims.ts`, which call `api` from `lib/api/ind
 - [x] Users and workload (`/officer/users`)
 - [x] Bonus, mocked: AI priority and summary (`lib/claims/urgency.ts`), stuck-claims count
 - [x] Real backend for the customer side (`NEXT_PUBLIC_API_MODE=http`): sign-in, claims, photos, replies, withdraw
-- [ ] Officer endpoints in the backend, then wire them in `lib/api/http-api.ts`
+- [x] Officer side on the real backend: queue, take on, request info, approve, reject, users list
 - [ ] Bonus: notifications when a status changes
